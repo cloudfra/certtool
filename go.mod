@@ -3,16 +3,16 @@ module github.com/cloudfra/certtool
 go 1.26.2
 
 require (
-	filippo.io/age v1.3.2
+	filippo.io/age v1.4.0
 	filippo.io/hpke v0.4.0
 	filippo.io/nistec v0.0.4
 	github.com/go-piv/piv-go/v2 v2.6.0
 	github.com/google/go-cmp v0.7.0
 	go.uber.org/zap v1.28.0
 	go.uber.org/zap/exp v0.3.0
-	golang.org/x/crypto v0.59.0
+	golang.org/x/crypto v0.60.0
 	gopkg.in/yaml.v3 v3.0.1
-	software.sslmate.com/src/go-pkcs12 v0.7.4
+	software.sslmate.com/src/go-pkcs12 v0.8.0
 )
 
 require (

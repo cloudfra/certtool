@@ -15,30 +15,30 @@ A spec file is a YAML list of `CertificateSpec` entries. Each entry defines one 
 
 ### Fields
 
-| Field | Type | Required | Description |
-| ----- | ---- | -------- | ----------- |
-| `commonName` | string | yes | Subject common name (CN). |
-| `certificateAuthority` | bool | | Must be `true` when the spec has `children`. |
-| `codeSigning` | bool | | Generate a code signing certificate instead of TLS. A child must have the same value as its parent CA, so put code signing certificates at the top level. |
-| `target` | string | | Platform profile for code signing (`windows7`, `windows10`, `windows11`, `linux`, `android`). Default: `windows10`. |
-| `pfx` | string | | TLS certificates only. Also write the certificate and key as a `.pfx` bundle, for systems that import one file (Windows, Java keystores, phones): `modern` (AES-256) or `legacy` (3DES with a SHA-1 MAC, for Windows 7 and 8 and older Apple systems). Code signing certificates get their `.pfx` from `target`. |
-| `pfxPassword` | string | | Password for the `.pfx` bundle. Stored in plain text, so certtool warns about it; prefer `pfxPasswordEnv`. |
-| `pfxPasswordEnv` | string | | Name of an environment variable that holds the `.pfx` password, for `pfx` or code signing. It must be set when the spec is generated. `--export-spec` writes this instead of a password. |
-| `keyType` | string | | Key algorithm and size (`RSA-2048`, `RSA-4096`, `ECDSA-256`, `ECDSA-384`). |
-| `validity` | string | | Go duration (e.g. `8760h` for 1 year, `87600h` for 10 years). Default: `8760h`. |
-| `organization` | string | | Subject organization (O). |
-| `organizationalUnit` | string | | Subject organizational unit (OU). |
-| `country` | string | | Subject country (C). |
-| `locality` | string | | Subject locality (L). |
-| `province` | string | | Subject state/province (ST). |
-| `hostnames` | list | | DNS names and IPs added as SANs. A port suffix is removed; a wildcard must be the leftmost label with at least two labels after it (`*.example.com`). |
-| `emailAddresses` | list | | Leaf TLS certificates only. Makes the certificate a person's, for S/MIME and Git commit signing: the addresses become SANs, the extended key usages are email protection and TLS client, and `localhost` and `127.0.0.1` are not added. The CAs above it allow email protection. |
-| `sshPublicKey` | bool | `false` | Leaf certificates only. Also write the key's public half in OpenSSH format to `<filename>.key.pub`, for `authorized_keys`, `known_hosts`, SFTP, and Git SSH signing. OpenSSH reads the `.key` as it is. Rewritten on every run. |
-| `filename` | string | | Override the output filename (without extension). Must be a plain file name: directories, `..`, and absolute paths are rejected so every file stays in `--output-dir`. |
-| `maxPathLen` | int | | CAs only. How many CAs may sit below this one. Default: the number of CA levels below it in the spec, so `--chain 1,2,3` gives the root 1 and the intermediates 0. `-1` means no limit. Set it explicitly on a CA that may get more levels below it later; see [Planning for growth](#planning-for-growth). |
-| `permittedDNSDomains` | list | | CAs only. DNS domains that certificates below the CA may use, as critical name constraints. `example.com` permits it and its subdomains; `.example.com` only its subdomains. |
-| `permittedIPRanges` | list | | CAs only. IP ranges in CIDR notation, such as `10.0.0.0/8`, that certificates below the CA may use. |
-| `children` | list | | Child specs signed by this certificate. |
+| Field                  | Type   | Required | Description                                                                                                                                                                                                                                                                                                      |
+| ---------------------- | ------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `commonName`           | string | yes      | Subject common name (CN).                                                                                                                                                                                                                                                                                        |
+| `certificateAuthority` | bool   |          | Must be `true` when the spec has `children`.                                                                                                                                                                                                                                                                     |
+| `codeSigning`          | bool   |          | Generate a code signing certificate instead of TLS. A child must have the same value as its parent CA, so put code signing certificates at the top level.                                                                                                                                                        |
+| `target`               | string |          | Platform profile for code signing (`windows7`, `windows10`, `windows11`, `linux`, `android`). Default: `windows10`.                                                                                                                                                                                              |
+| `pfx`                  | string |          | TLS certificates only. Also write the certificate and key as a `.pfx` bundle, for systems that import one file (Windows, Java keystores, phones): `modern` (AES-256) or `legacy` (3DES with a SHA-1 MAC, for Windows 7 and 8 and older Apple systems). Code signing certificates get their `.pfx` from `target`. |
+| `pfxPassword`          | string |          | Password for the `.pfx` bundle. Stored in plain text, so certtool warns about it; prefer `pfxPasswordEnv`.                                                                                                                                                                                                       |
+| `pfxPasswordEnv`       | string |          | Name of an environment variable that holds the `.pfx` password, for `pfx` or code signing. It must be set when the spec is generated. `--export-spec` writes this instead of a password.                                                                                                                         |
+| `keyType`              | string |          | Key algorithm and size (`RSA-2048`, `RSA-4096`, `ECDSA-256`, `ECDSA-384`).                                                                                                                                                                                                                                       |
+| `validity`             | string |          | Go duration (e.g. `8760h` for 1 year, `87600h` for 10 years). Default: `8760h`.                                                                                                                                                                                                                                  |
+| `organization`         | string |          | Subject organization (O).                                                                                                                                                                                                                                                                                        |
+| `organizationalUnit`   | string |          | Subject organizational unit (OU).                                                                                                                                                                                                                                                                                |
+| `country`              | string |          | Subject country (C).                                                                                                                                                                                                                                                                                             |
+| `locality`             | string |          | Subject locality (L).                                                                                                                                                                                                                                                                                            |
+| `province`             | string |          | Subject state/province (ST).                                                                                                                                                                                                                                                                                     |
+| `hostnames`            | list   |          | DNS names and IPs added as SANs. A port suffix is removed; a wildcard must be the leftmost label with at least two labels after it (`*.example.com`).                                                                                                                                                            |
+| `emailAddresses`       | list   |          | Leaf TLS certificates only. Makes the certificate a person's, for S/MIME and Git commit signing: the addresses become SANs, the extended key usages are email protection and TLS client, and `localhost` and `127.0.0.1` are not added. The CAs above it allow email protection.                                 |
+| `sshPublicKey`         | bool   | `false`  | Leaf certificates only. Also write the key's public half in OpenSSH format to `<filename>.key.pub`, for `authorized_keys`, `known_hosts`, SFTP, and Git SSH signing. OpenSSH reads the `.key` as it is. Rewritten on every run.                                                                                  |
+| `filename`             | string |          | Override the output filename (without extension). Must be a plain file name: directories, `..`, and absolute paths are rejected so every file stays in `--output-dir`.                                                                                                                                           |
+| `maxPathLen`           | int    |          | CAs only. How many CAs may sit below this one. Default: the number of CA levels below it in the spec, so `--chain 1,2,3` gives the root 1 and the intermediates 0. `-1` means no limit. Set it explicitly on a CA that may get more levels below it later; see [Planning for growth](#planning-for-growth).      |
+| `permittedDNSDomains`  | list   |          | CAs only. DNS domains that certificates below the CA may use, as critical name constraints. `example.com` permits it and its subdomains; `.example.com` only its subdomains.                                                                                                                                     |
+| `permittedIPRanges`    | list   |          | CAs only. IP ranges in CIDR notation, such as `10.0.0.0/8`, that certificates below the CA may use.                                                                                                                                                                                                              |
+| `children`             | list   |          | Child specs signed by this certificate.                                                                                                                                                                                                                                                                          |
 
 ### Output filenames
 
@@ -280,13 +280,13 @@ The `--yubikey-*` flags select the YubiKey, slot, and PIN. See the [YubiKey root
 
 For simple hierarchies you do not need a spec file. `--chain` takes the number of certificates in each layer, from the root down. The last layer is the leaf certificates and every earlier layer is a CA.
 
-| Command | Generates |
-| ------- | --------- |
-| `--chain 3` | 3 standalone leaf certificates (no CA) |
-| `--chain 1,1` | 1 root CA and 1 leaf |
-| `--chain 1,2,3` | 1 root CA, 2 intermediate CAs, and 3 leaves under each intermediate (9 certificates) |
-| `--chain 1,1,1,1` | 1 root CA, 2 stacked intermediate CAs, and 1 leaf |
-| `--chain 2,1,1` | 2 independent trees, each with a root CA, an intermediate CA, and a leaf |
+| Command           | Generates                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------ |
+| `--chain 3`       | 3 standalone leaf certificates (no CA)                                               |
+| `--chain 1,1`     | 1 root CA and 1 leaf                                                                 |
+| `--chain 1,2,3`   | 1 root CA, 2 intermediate CAs, and 3 leaves under each intermediate (9 certificates) |
+| `--chain 1,1,1,1` | 1 root CA, 2 stacked intermediate CAs, and 1 leaf                                    |
+| `--chain 2,1,1`   | 2 independent trees, each with a root CA, an intermediate CA, and a leaf             |
 
 ```bash
 certtool --chain 1,2,3 --common-name svc --organization Acme --output-dir ./certs
@@ -309,12 +309,12 @@ Each certificate has a matching `.key` file. `--chain` and `--spec` cannot be co
 
 ### How certificates are named
 
-| Rule | Example |
-| ---- | ------- |
-| CAs are named `<organization> Root CA` and `<organization> Intermediate CA`. | `Acme Root CA` |
-| When there is more than one intermediate tier, intermediates declare their depth. With a single tier the number is left out. | `Acme Intermediate 1 CA`, `Acme Intermediate 2 CA` |
+| Rule                                                                                                                                                                                                            | Example                                                                                 |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| CAs are named `<organization> Root CA` and `<organization> Intermediate CA`.                                                                                                                                    | `Acme Root CA`                                                                          |
+| When there is more than one intermediate tier, intermediates declare their depth. With a single tier the number is left out.                                                                                    | `Acme Intermediate 1 CA`, `Acme Intermediate 2 CA`                                      |
 | Any layer with more than one certificate adds its 1-based position to the name. Positions from the root down are joined with dots, so the name shows the lineage. Layers with a single certificate add nothing. | `--chain 1,2,3` names the leaves `svc 1.1`, `svc 1.2`, `svc 1.3`, `svc 2.1`, and so on. |
-| `--name-prefix` puts a prefix in front of every name. It is empty by default. | `--name-prefix prod` gives `prod Acme Root CA` |
+| `--name-prefix` puts a prefix in front of every name. It is empty by default.                                                                                                                                   | `--name-prefix prod` gives `prod Acme Root CA`                                          |
 
 If your `--common-name` would produce the same name as a generated CA (for example `--common-name "Acme Root CA"`), `certtool` reports an error instead of generating duplicate names.
 

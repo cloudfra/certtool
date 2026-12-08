@@ -21,13 +21,13 @@ YubiKey slot 9c: Acme Root CA            10 years, signs only when the YubiKey i
 
 ## Requirements
 
-| Platform | YubiKey support |
-| -------- | --------------- |
-| Windows (386, amd64, arm64) | Yes, including the prebuilt downloads. Uses the built-in Smart Card service |
-| Linux | When built with cgo: `CGO_ENABLED=1`, the pcsclite headers to build (`libpcsclite-dev` on Debian and Ubuntu), and `pcscd` running |
-| macOS | When built with cgo: `CGO_ENABLED=1`. Uses the built-in PCSC framework |
-| FreeBSD, OpenBSD | When built with cgo: `CGO_ENABLED=1` and pcsc-lite |
-| Android, iOS, and all others | No |
+| Platform                     | YubiKey support                                                                                                                   |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Windows (386, amd64, arm64)  | Yes, including the prebuilt downloads. Uses the built-in Smart Card service                                                       |
+| Linux                        | When built with cgo: `CGO_ENABLED=1`, the pcsclite headers to build (`libpcsclite-dev` on Debian and Ubuntu), and `pcscd` running |
+| macOS                        | When built with cgo: `CGO_ENABLED=1`. Uses the built-in PCSC framework                                                            |
+| FreeBSD, OpenBSD             | When built with cgo: `CGO_ENABLED=1` and pcsc-lite                                                                                |
+| Android, iOS, and all others | No                                                                                                                                |
 
 The prebuilt Linux and macOS downloads are built without cgo and report an error for the `--yubikey` flags. Build certtool yourself instead:
 
@@ -323,21 +323,21 @@ To replace a root on the same YubiKey, run scenario 1, step 2 again with `--yubi
 
 Every YubiKey error names the YubiKey, its firmware, and the slot, and says how to fix the problem when certtool recognizes it.
 
-| Error contains | Fix |
-| -------------- | --- |
-| `does not support YubiKeys` | Use a Windows build, or build certtool with `CGO_ENABLED=1` (see [Requirements](#requirements)) |
-| `cannot list smart card readers` | Start the smart card service: `sudo systemctl enable --now pcscd.socket` on Linux, the Smart Card (`SCardSvr`) service on Windows |
-| `no YubiKey is connected` | Plug it in. If it is, enable its smart card interface: `ykman config usb --enable CCID` |
-| `it may be in use by another program` | Close the program holding it, for example `gpgconf --kill scdaemon`, ykman, or Yubico Authenticator |
-| `more than one YubiKey is connected` | Choose one with `--yubikey-serial` |
-| `there is no certificate in the slot` | Generate a root there ([scenario 1](#scenario-1-certtool-generates-the-root)) or check `--yubikey-slot` |
-| `is not a CA certificate` | The slot holds an ordinary certificate. Use the slot that holds your CA, or generate a root |
-| `does not match the certificate` | The slot's key was replaced without its certificate. Import the matching certificate, or generate a new root |
-| `the PIN is incorrect, N attempts remain` | Check the PIN. certtool never retries a rejected PIN by itself |
-| `the PIN is blocked` | `ykman piv access unblock-pin`, using the PUK |
-| `rejected the ... management key` | Pass the management key with `--yubikey-management-key` or `CERTTOOL_YUBIKEY_MANAGEMENT_KEY` |
-| `not touched in time` | Touch the YubiKey when it blinks |
-| `the slot already holds the certificate` | Use another slot, or `--yubikey-overwrite` to destroy the old key |
-| `need YubiKey firmware` | Use a key type your firmware supports, such as `ECDSA-384` |
-| `expired` or `is not valid until` | Replace the root (see [Backups and replacement](#backups-and-replacement)), or check the computer's clock |
-| `needs the YubiKey PIN` | Set `CERTTOOL_YUBIKEY_PIN` or `--yubikey-pin`. certtool never prompts for it |
+| Error contains                            | Fix                                                                                                                               |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `does not support YubiKeys`               | Use a Windows build, or build certtool with `CGO_ENABLED=1` (see [Requirements](#requirements))                                   |
+| `cannot list smart card readers`          | Start the smart card service: `sudo systemctl enable --now pcscd.socket` on Linux, the Smart Card (`SCardSvr`) service on Windows |
+| `no YubiKey is connected`                 | Plug it in. If it is, enable its smart card interface: `ykman config usb --enable CCID`                                           |
+| `it may be in use by another program`     | Close the program holding it, for example `gpgconf --kill scdaemon`, ykman, or Yubico Authenticator                               |
+| `more than one YubiKey is connected`      | Choose one with `--yubikey-serial`                                                                                                |
+| `there is no certificate in the slot`     | Generate a root there ([scenario 1](#scenario-1-certtool-generates-the-root)) or check `--yubikey-slot`                           |
+| `is not a CA certificate`                 | The slot holds an ordinary certificate. Use the slot that holds your CA, or generate a root                                       |
+| `does not match the certificate`          | The slot's key was replaced without its certificate. Import the matching certificate, or generate a new root                      |
+| `the PIN is incorrect, N attempts remain` | Check the PIN. certtool never retries a rejected PIN by itself                                                                    |
+| `the PIN is blocked`                      | `ykman piv access unblock-pin`, using the PUK                                                                                     |
+| `rejected the ... management key`         | Pass the management key with `--yubikey-management-key` or `CERTTOOL_YUBIKEY_MANAGEMENT_KEY`                                      |
+| `not touched in time`                     | Touch the YubiKey when it blinks                                                                                                  |
+| `the slot already holds the certificate`  | Use another slot, or `--yubikey-overwrite` to destroy the old key                                                                 |
+| `need YubiKey firmware`                   | Use a key type your firmware supports, such as `ECDSA-384`                                                                        |
+| `expired` or `is not valid until`         | Replace the root (see [Backups and replacement](#backups-and-replacement)), or check the computer's clock                         |
+| `needs the YubiKey PIN`                   | Set `CERTTOOL_YUBIKEY_PIN` or `--yubikey-pin`. certtool never prompts for it                                                      |

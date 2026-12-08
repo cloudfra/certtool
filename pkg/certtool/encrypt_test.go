@@ -18,6 +18,7 @@ import (
 	"bytes"
 	"crypto/ecdh"
 	"crypto/rand"
+	"encoding/base64"
 	"errors"
 	"os"
 	"path/filepath"
@@ -27,6 +28,7 @@ import (
 	"filippo.io/age"
 	"filippo.io/age/plugin"
 	"filippo.io/age/tag"
+	"filippo.io/hpke"
 )
 
 // newP256Key returns a software P-256 key, standing in for a YubiKey slot.
@@ -142,6 +144,59 @@ func TestDecryptPrivateDataManyRecipients(t *testing.T) {
 		if got, err := DecryptPrivateData(data, []age.Identity{id}); err != nil || string(got) != "key" {
 			t.Errorf("%s: DecryptPrivateData() = %q, %v", name, got, err)
 		}
+	}
+}
+
+// legacyTagRecipient wraps like age v1.3 and earlier: HPKE with the p256tag
+// label and a tag computed with the old Tag, rather than the p256tagv2 stanza
+// age writes now.
+type legacyTagRecipient struct {
+	sealer    *hpke.Sender
+	enc       []byte
+	stanzaTag []byte
+}
+
+func (r *legacyTagRecipient) Wrap(fileKey []byte) ([]*age.Stanza, error) {
+	body, err := r.sealer.Seal(nil, fileKey)
+	if err != nil {
+		return nil, err
+	}
+	return []*age.Stanza{{
+		Type: "p256tag",
+		Args: []string{base64.RawStdEncoding.EncodeToString(r.stanzaTag), base64.RawStdEncoding.EncodeToString(r.enc)},
+		Body: body,
+	}}, nil
+}
+
+// TestDecryptPrivateDataLegacyP256Tag checks that a key still decrypts a file
+// encrypted before age v1.4 renamed the tagged stanza and changed its tag.
+func TestDecryptPrivateDataLegacyP256Tag(t *testing.T) {
+	t.Parallel()
+	key := newP256Key(t)
+	tagged, err := tag.NewClassicRecipient(compress(key.PublicKey()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub, err := hpke.NewDHKEMPublicKey(key.PublicKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	enc, sealer, err := hpke.NewSender(pub, hpke.HKDFSHA256(), hpke.ChaCha20Poly1305(), []byte("age-encryption.org/p256tag"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stanzaTag, err := tagged.Tag(enc)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	data, err := EncryptPrivateData([]byte("key"), []age.Recipient{&legacyTagRecipient{sealer: sealer, enc: enc, stanzaTag: stanzaTag}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := DecryptPrivateData(data, []age.Identity{testP256Identity(t, key)})
+	if err != nil || string(got) != "key" {
+		t.Errorf("DecryptPrivateData() of a p256tag file = %q, %v", got, err)
 	}
 }
 

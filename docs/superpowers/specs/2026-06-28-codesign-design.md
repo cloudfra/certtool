@@ -11,12 +11,12 @@ Add code signing certificate generation to certtool. Primary target is Windows b
 
 Each profile encodes everything that differs between platforms/versions so users don't need to know the specifics.
 
-| Target | Aliases | Key Type | Signature Algorithm | PKCS#12 Encoding |
-|---|---|---|---|---|
-| `windows7` | `win7`, `windows8`, `win8` | RSA-2048 | SHA256WithRSA | Legacy (3DES) |
-| `windows10` | `win10` | ECDSA P-256 | ECDSAWithSHA256 | Modern (AES-256) |
-| `windows11` | `win11` | ECDSA P-256 | ECDSAWithSHA256 | Modern (AES-256) |
-| `linux` | — | ECDSA P-256 | ECDSAWithSHA256 | None (PEM output) |
+| Target      | Aliases                    | Key Type    | Signature Algorithm | PKCS#12 Encoding  |
+| ----------- | -------------------------- | ----------- | ------------------- | ----------------- |
+| `windows7`  | `win7`, `windows8`, `win8` | RSA-2048    | SHA256WithRSA       | Legacy (3DES)     |
+| `windows10` | `win10`                    | ECDSA P-256 | ECDSAWithSHA256     | Modern (AES-256)  |
+| `windows11` | `win11`                    | ECDSA P-256 | ECDSAWithSHA256     | Modern (AES-256)  |
+| `linux`     | —                          | ECDSA P-256 | ECDSAWithSHA256     | None (PEM output) |
 
 **Default target** when `--code-sign` is used: `windows10`.
 
@@ -28,29 +28,32 @@ Windows 7 uses legacy PKCS#12 encoding (3DES) because Windows 7 cannot import AE
 
 Code signing certs differ from the existing TLS certs in three fields of the `x509.Certificate` template:
 
-| Field | TLS (existing) | Code Signing |
-|---|---|---|
-| `KeyUsage` | `KeyEncipherment \| DigitalSignature` | `DigitalSignature` only |
-| `ExtKeyUsage` | `ServerAuth, ClientAuth` | `CodeSigning` |
-| Auto-SANs | `localhost`, `127.0.0.1` always appended | Not added |
+| Field         | TLS (existing)                           | Code Signing            |
+| ------------- | ---------------------------------------- | ----------------------- |
+| `KeyUsage`    | `KeyEncipherment \| DigitalSignature`    | `DigitalSignature` only |
+| `ExtKeyUsage` | `ServerAuth, ClientAuth`                 | `CodeSigning`           |
+| Auto-SANs     | `localhost`, `127.0.0.1` always appended | Not added               |
 
 Subject fields (CN, O, OU, C, L, ST), validity duration, serial number, and CA chain support all remain configurable and behave identically to the TLS path.
 
 ## Output Format
 
 ### Windows targets (`windows7`, `windows10`, `windows11`)
+
 - Output: single PKCS#12 (`.pfx`) file bundling the public cert and private key
 - CLI flag: `--pfx-output` (default: `codesign.pfx`)
 - Password flag: `--pfx-password` (default: empty string — `signtool.exe` accepts passwordless PFX)
 - PEM files (`--public-certificate`, `--private-key`) are not written for Windows targets in code-signing mode
 
 ### Linux target
+
 - Output: PEM pair via existing `--public-certificate` / `--private-key` flags
 - No PKCS#12 generated
 
 ## Data Model Changes
 
 ### `Args` struct (two new fields)
+
 ```go
 type Args struct {
     // existing fields unchanged ...
@@ -70,6 +73,7 @@ type Args struct {
 ```
 
 ### `KeyPair` struct (one new field)
+
 ```go
 type KeyPair struct {
     PublicCertificate []byte  // PEM — always populated
@@ -82,7 +86,7 @@ type KeyPair struct {
 
 Added to the existing single-command CLI in `cmd/certtool/certtool.go`:
 
-```
+```text
 --code-sign            Switch to code signing cert mode (default: false)
 --target=windows10     Platform profile; sets key type, sig alg, output format
 --pfx-output=...       Path for .pfx output file (default: codesign.pfx)
@@ -97,7 +101,7 @@ Existing flags (`--public-certificate`, `--private-key`, `--key-type`, `--ca`, s
 
 ## File Structure
 
-```
+```text
 pkg/certtool/
   certtool.go      — extend Args, KeyPair; add code-signing cert template logic
   profiles.go      — TargetProfile struct, named profiles map, alias resolution
