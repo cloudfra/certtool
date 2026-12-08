@@ -4,24 +4,24 @@ A spec is a YAML list of certificates. An entry with `children` is a CA that sig
 
 ## Fields
 
-| Field | Description |
-| ----- | ----------- |
-| `commonName` | Required. Subject common name. |
-| `certificateAuthority` | Must be `true` on an entry with `children`. |
-| `children` | Certificates signed by this entry. |
-| `maxPathLen` | CAs only. CAs allowed below this one; defaults to the depth of CAs the spec puts below it, `-1` for no limit. |
-| `permittedDNSDomains`, `permittedIPRanges` | CAs only. Name constraints: the DNS domains and CIDR ranges certificates below the CA may use. |
-| `keyType` | `RSA-2048`, `RSA-4096`, `ECDSA-256`, `ECDSA-384`. |
-| `validity` | Go duration, for example `8760h`. Default `8760h`. |
-| `hostnames` | DNS names and IP addresses added as SANs. |
-| `emailAddresses` | Leaf only: email SANs for S/MIME and Git commit signing. Sets the email protection and TLS client usages and drops the automatic `localhost`/`127.0.0.1`. |
-| `sshPublicKey` | Leaf only: also write `<filename>.key.pub` in OpenSSH format, for SSH, SFTP, and Git SSH signing. |
-| `organization`, `organizationalUnit`, `country`, `locality`, `province` | Subject fields. |
-| `codeSigning` | `true` for a code signing certificate. Keep these at the top level of the spec: a child must have the same `codeSigning` value as its CA, so a TLS CA cannot hold code signing children. |
-| `target` | Code signing profile: `windows7`, `windows10` (default), `windows11`, `linux`, `android` (RSA-4096 app signing keystore). |
-| `pfx` | TLS certificates only: also write a `.pfx` of the certificate and key, `modern` (AES-256) or `legacy` (3DES, for Windows 7/8 and older Apple systems). |
-| `pfxPasswordEnv` | Name of an environment variable holding the `.pfx` password, for `pfx` or code signing. Use this instead of `pfxPassword`, which stores the password in plain text. |
-| `filename` | Output file name without extension. Directories, `..`, and absolute paths are rejected. |
+| Field                                                                   | Description                                                                                                                                                                              |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `commonName`                                                            | Required. Subject common name.                                                                                                                                                           |
+| `certificateAuthority`                                                  | Must be `true` on an entry with `children`.                                                                                                                                              |
+| `children`                                                              | Certificates signed by this entry.                                                                                                                                                       |
+| `maxPathLen`                                                            | CAs only. CAs allowed below this one; defaults to the depth of CAs the spec puts below it, `-1` for no limit.                                                                            |
+| `permittedDNSDomains`, `permittedIPRanges`                              | CAs only. Name constraints: the DNS domains and CIDR ranges certificates below the CA may use.                                                                                           |
+| `keyType`                                                               | `RSA-2048`, `RSA-4096`, `ECDSA-256`, `ECDSA-384`.                                                                                                                                        |
+| `validity`                                                              | Go duration, for example `8760h`. Default `8760h`.                                                                                                                                       |
+| `hostnames`                                                             | DNS names and IP addresses added as SANs.                                                                                                                                                |
+| `emailAddresses`                                                        | Leaf only: email SANs for S/MIME and Git commit signing. Sets the email protection and TLS client usages and drops the automatic `localhost`/`127.0.0.1`.                                |
+| `sshPublicKey`                                                          | Leaf only: also write `<filename>.key.pub` in OpenSSH format, for SSH, SFTP, and Git SSH signing.                                                                                        |
+| `organization`, `organizationalUnit`, `country`, `locality`, `province` | Subject fields.                                                                                                                                                                          |
+| `codeSigning`                                                           | `true` for a code signing certificate. Keep these at the top level of the spec: a child must have the same `codeSigning` value as its CA, so a TLS CA cannot hold code signing children. |
+| `target`                                                                | Code signing profile: `windows7`, `windows10` (default), `windows11`, `linux`, `android` (RSA-4096 app signing keystore).                                                                |
+| `pfx`                                                                   | TLS certificates only: also write a `.pfx` of the certificate and key, `modern` (AES-256) or `legacy` (3DES, for Windows 7/8 and older Apple systems).                                   |
+| `pfxPasswordEnv`                                                        | Name of an environment variable holding the `.pfx` password, for `pfx` or code signing. Use this instead of `pfxPassword`, which stores the password in plain text.                      |
+| `filename`                                                              | Output file name without extension. Directories, `..`, and absolute paths are rejected.                                                                                                  |
 
 ## Running again
 

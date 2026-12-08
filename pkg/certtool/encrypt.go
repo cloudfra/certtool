@@ -237,8 +237,14 @@ func ParseAgeRecipient(s string) (age.Recipient, error) {
 // recipients.
 const pivP256 = "piv-p256"
 
-// p256tagLabel is the HPKE info of tagged P-256 recipients.
-const p256tagLabel = "age-encryption.org/p256tag"
+// p256tag is the stanza type of a legacy tagged P-256 recipient and
+// p256tagv2 that of age v1.4 and later, whose tag mixes the whole hash of the
+// recipient instead of its first four bytes. The HPKE info of both is the
+// stanza type prefixed with "age-encryption.org/".
+const (
+	p256tag   = "p256tag"
+	p256tagv2 = "p256tagv2"
+)
 
 // pivP256Recipient is an age-plugin-yubikey recipient (age1yubikey1...): a
 // P-256 key in a YubiKey PIV slot. Files are encrypted to it with ephemeral
@@ -341,7 +347,7 @@ func (i *p256Identity) Unwrap(stanzas []*age.Stanza) ([]byte, error) {
 		switch s.Type {
 		case pivP256:
 			fileKey, err = i.unwrapPIVP256(s)
-		case "p256tag":
+		case p256tag, p256tagv2:
 			fileKey, err = i.unwrapP256Tag(s)
 		default:
 			continue
@@ -405,7 +411,12 @@ func (i *p256Identity) unwrapP256Tag(s *age.Stanza) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	want, err := i.tagged.Tag(enc)
+	var want []byte
+	if s.Type == p256tagv2 {
+		want, err = i.tagged.TagV2(enc)
+	} else {
+		want, err = i.tagged.Tag(enc)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -416,13 +427,13 @@ func (i *p256Identity) unwrapP256Tag(s *age.Stanza) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	r, err := hpke.NewRecipient(enc, priv, hpke.HKDFSHA256(), hpke.ChaCha20Poly1305(), []byte(p256tagLabel))
+	r, err := hpke.NewRecipient(enc, priv, hpke.HKDFSHA256(), hpke.ChaCha20Poly1305(), []byte("age-encryption.org/"+s.Type))
 	if err != nil {
-		return nil, fmt.Errorf("cannot decrypt the p256tag file key: %w", err)
+		return nil, fmt.Errorf("cannot decrypt the %s file key: %w", s.Type, err)
 	}
 	fileKey, err := r.Open(nil, s.Body)
 	if err != nil {
-		return nil, fmt.Errorf("cannot decrypt the p256tag file key: %w", err)
+		return nil, fmt.Errorf("cannot decrypt the %s file key: %w", s.Type, err)
 	}
 	return fileKey, nil
 }

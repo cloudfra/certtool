@@ -41,20 +41,20 @@ $EDITOR certs/web.yaml    # add a server, change a validity, ...
 
 Running the same `--scenario` command again is safe in automation: it reuses the spec and the certificates. If the spec was edited, it stops and says to use `--spec`, so edits are never lost. To only write the spec, add `--export-spec certs.yaml` (or `-` for standard output).
 
-| Scenario | Makes |
-| -------- | ----- |
-| `web` | Root and issuing CA, name constrained to `--hostnames`, and a server certificate |
-| `local-dev` | A self-signed certificate for localhost and development names |
-| `mtls`, `microservices` | CAs, server certificates, and client certificates for mutual TLS and service-to-service calls |
-| `database` | Server certificates for PostgreSQL, MySQL, Redis, and MongoDB, and client certificates for database users |
-| `active-directory` | An enterprise root and issuing CA, and an LDAPS `.pfx` per domain controller |
-| `kubernetes` | Every certificate kubeadm expects in `/etc/kubernetes/pki` |
-| `vpn`, `eap-tls` | OpenVPN and IKEv2 gateways, 802.1X Wi-Fi, and their client certificates |
-| `iot`, `kafka`, `docker` | MQTT brokers and devices, Kafka brokers and clients, the Docker API |
-| `git`, `ssh`, `ftps` | Git servers and commit signing (S/MIME or SSH), SSH and SFTP keys, FTPS |
-| `ios`, `android` | Development CAs and backends for iPhone and Android apps |
-| `android-signing`, `code-sign` | An Android upload key, and Windows or Linux code signing |
-| `proxy` | A CA for a TLS-inspecting proxy |
+| Scenario                       | Makes                                                                                                     |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `web`                          | Root and issuing CA, name constrained to `--hostnames`, and a server certificate                          |
+| `local-dev`                    | A self-signed certificate for localhost and development names                                             |
+| `mtls`, `microservices`        | CAs, server certificates, and client certificates for mutual TLS and service-to-service calls             |
+| `database`                     | Server certificates for PostgreSQL, MySQL, Redis, and MongoDB, and client certificates for database users |
+| `active-directory`             | An enterprise root and issuing CA, and an LDAPS `.pfx` per domain controller                              |
+| `kubernetes`                   | Every certificate kubeadm expects in `/etc/kubernetes/pki`                                                |
+| `vpn`, `eap-tls`               | OpenVPN and IKEv2 gateways, 802.1X Wi-Fi, and their client certificates                                   |
+| `iot`, `kafka`, `docker`       | MQTT brokers and devices, Kafka brokers and clients, the Docker API                                       |
+| `git`, `ssh`, `ftps`           | Git servers and commit signing (S/MIME or SSH), SSH and SFTP keys, FTPS                                   |
+| `ios`, `android`               | Development CAs and backends for iPhone and Android apps                                                  |
+| `android-signing`, `code-sign` | An Android upload key, and Windows or Linux code signing                                                  |
+| `proxy`                        | A CA for a TLS-inspecting proxy                                                                           |
 
 [Scenarios](docs/scenarios.md) lists each one's inputs and the spec it writes. `--yubikey` signs a scenario with a root CA on a YubiKey, and `--encrypt-to` encrypts its keys.
 
@@ -115,12 +115,12 @@ export CERTTOOL_PFX_PASSWORD="$PFX_PASSWORD"   # or --pfx-password
 ./certtool --code-sign --target linux --public-certificate codesign.crt --private-key codesign.key
 ```
 
-| Target | Aliases | Key type | Output | Use with |
-| ------ | ------- | -------- | ------ | -------- |
-| `windows10` *(default)* | `win10` | ECDSA P-256 | PFX, AES-256 | Windows 10/11 `signtool.exe` |
-| `windows11` | `win11` | ECDSA P-256 | PFX, AES-256 | Windows 11 `signtool.exe` |
-| `windows7` | `win7`, `windows8`, `win8`, `windows8.1`, `win8.1` | RSA-2048 | PFX, 3DES (legacy) | Windows 7/8 `signtool.exe` |
-| `linux` | | ECDSA P-256 | PEM certificate and key | `osslsigncode` |
+| Target                  | Aliases                                            | Key type    | Output                  | Use with                     |
+| ----------------------- | -------------------------------------------------- | ----------- | ----------------------- | ---------------------------- |
+| `windows10` *(default)* | `win10`                                            | ECDSA P-256 | PFX, AES-256            | Windows 10/11 `signtool.exe` |
+| `windows11`             | `win11`                                            | ECDSA P-256 | PFX, AES-256            | Windows 11 `signtool.exe`    |
+| `windows7`              | `win7`, `windows8`, `win8`, `windows8.1`, `win8.1` | RSA-2048    | PFX, 3DES (legacy)      | Windows 7/8 `signtool.exe`   |
+| `linux`                 |                                                    | ECDSA P-256 | PEM certificate and key | `osslsigncode`               |
 
 `--key-type` overrides the key type of any target. Guide: [Code signing](docs/use-cases/code-signing.md).
 
@@ -180,73 +180,73 @@ See [Encrypted private keys](docs/use-cases/encrypted-keys.md).
 
 #### TLS flags
 
-| Flag | Default | Description |
-| ---- | ------- | ----------- |
-| `--public-certificate` | `app.crt` | X.509 public certificate output file |
-| `--private-key` | `app.key` | Private key output file |
-| `--ca` | `false` | Generate a root/CA certificate |
-| `--max-path-len` | `-1` (no limit) | With `--ca` or `--yubikey-generate-root`: how many CAs may sit below the CA (`0` = it signs only leaves) |
-| `--permitted-dns-domains` | | With `--ca` or `--yubikey-generate-root`: comma-separated DNS domains that certificates below the CA may use, as critical name constraints |
-| `--permitted-ip-ranges` | | With `--ca` or `--yubikey-generate-root`: comma-separated CIDR ranges that certificates below the CA may use |
-| `--key-type` | `RSA-2048` | Key algorithm and length (`RSA-2048`, `RSA-4096`, `ECDSA-256`, `ECDSA-384`, `ECDSA-521`) |
-| `--hostnames` | | Comma-separated hostnames and IP addresses to add as SANs |
-| `--validity` | `8760h` (1 year) | How long the certificate is valid for, as a Go duration (e.g. `8760h`, `720h`, `24h`) |
-| `--common-name` | | Common Name (CN) field of the X.509 subject (defaults to `--organization`) |
-| `--country` | `US` | Country (C) field of the X.509 subject |
-| `--organization` | `cloudfra` | Organization (O) field of the X.509 subject |
-| `--organizational-unit` | `gows` | Organizational Unit (OU) field of the X.509 subject |
-| `--locality` | `Seattle` | Locality/city (L) field of the X.509 subject |
-| `--province` | `WA` | Province/state (ST) field of the X.509 subject |
-| `--parent-public-certificate` | | Parent CA public certificate for signing |
-| `--parent-private-key` | | Parent CA private key for signing (unencrypted PEM: PKCS#1, SEC 1, or PKCS#8) |
+| Flag                          | Default          | Description                                                                                                                                |
+| ----------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--public-certificate`        | `app.crt`        | X.509 public certificate output file                                                                                                       |
+| `--private-key`               | `app.key`        | Private key output file                                                                                                                    |
+| `--ca`                        | `false`          | Generate a root/CA certificate                                                                                                             |
+| `--max-path-len`              | `-1` (no limit)  | With `--ca` or `--yubikey-generate-root`: how many CAs may sit below the CA (`0` = it signs only leaves)                                   |
+| `--permitted-dns-domains`     |                  | With `--ca` or `--yubikey-generate-root`: comma-separated DNS domains that certificates below the CA may use, as critical name constraints |
+| `--permitted-ip-ranges`       |                  | With `--ca` or `--yubikey-generate-root`: comma-separated CIDR ranges that certificates below the CA may use                               |
+| `--key-type`                  | `RSA-2048`       | Key algorithm and length (`RSA-2048`, `RSA-4096`, `ECDSA-256`, `ECDSA-384`, `ECDSA-521`)                                                   |
+| `--hostnames`                 |                  | Comma-separated hostnames and IP addresses to add as SANs                                                                                  |
+| `--validity`                  | `8760h` (1 year) | How long the certificate is valid for, as a Go duration (e.g. `8760h`, `720h`, `24h`)                                                      |
+| `--common-name`               |                  | Common Name (CN) field of the X.509 subject (defaults to `--organization`)                                                                 |
+| `--country`                   | `US`             | Country (C) field of the X.509 subject                                                                                                     |
+| `--organization`              | `cloudfra`       | Organization (O) field of the X.509 subject                                                                                                |
+| `--organizational-unit`       | `gows`           | Organizational Unit (OU) field of the X.509 subject                                                                                        |
+| `--locality`                  | `Seattle`        | Locality/city (L) field of the X.509 subject                                                                                               |
+| `--province`                  | `WA`             | Province/state (ST) field of the X.509 subject                                                                                             |
+| `--parent-public-certificate` |                  | Parent CA public certificate for signing                                                                                                   |
+| `--parent-private-key`        |                  | Parent CA private key for signing (unencrypted PEM: PKCS#1, SEC 1, or PKCS#8)                                                              |
 
 #### Code signing flags
 
-| Flag | Default | Description |
-| ---- | ------- | ----------- |
-| `--code-sign` | `false` | Generate a code signing certificate instead of a TLS certificate |
-| `--target` | `windows10` | Platform profile: `windows7`, `windows10`, `windows11`, `linux`, `android` (an RSA-4096 app signing keystore) (and aliases) |
-| `--pfx-output` | `codesign.pfx` | Output path for the PKCS#12 (`.pfx`) file (Windows and Android targets) |
-| `--pfx-password` | | Password for the `.pfx` file (defaults to `CERTTOOL_PFX_PASSWORD`; empty = no password) |
+| Flag             | Default        | Description                                                                                                                 |
+| ---------------- | -------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `--code-sign`    | `false`        | Generate a code signing certificate instead of a TLS certificate                                                            |
+| `--target`       | `windows10`    | Platform profile: `windows7`, `windows10`, `windows11`, `linux`, `android` (an RSA-4096 app signing keystore) (and aliases) |
+| `--pfx-output`   | `codesign.pfx` | Output path for the PKCS#12 (`.pfx`) file (Windows and Android targets)                                                     |
+| `--pfx-password` |                | Password for the `.pfx` file (defaults to `CERTTOOL_PFX_PASSWORD`; empty = no password)                                     |
 
 #### Hierarchy flags
 
-| Flag | Default | Description |
-| ---- | ------- | ----------- |
-| `--chain` | | Number of certificates per layer, from the root down (`3`, `1,1`, `1,2,3`). The last layer is the leaves. Cannot be combined with `--spec` |
-| `--name-prefix` | | Prefix placed in front of the name of every certificate generated by `--chain` |
-| `--spec` | | Path to a YAML spec describing the certificates to generate |
-| `--output-dir` | `.` | Output directory for certificates generated by `--spec` or `--chain` |
-| `--overwrite` | `false` | With `--spec` or `--chain`, regenerate every certificate instead of reusing the files already in `--output-dir` |
-| `--export-spec` | | Write the resolved spec as YAML to this path instead of generating certificates. Works with `--scenario`, `--chain`, `--spec`, or plain flags; `--scenario` without it writes the spec to `--output-dir` and generates the certificates too. `-` writes to standard output |
-| `--scenario` | | Write a commented spec for a common situation to `--output-dir` and generate its certificates, or with `--export-spec` only write the spec. Comma separated: `web`, `local-dev`, `mtls`, `microservices`, `database`, `active-directory`, `kubernetes`, `vpn`, `eap-tls`, `iot`, `kafka`, `docker`, `git`, `ssh`, `ftps`, `ios`, `android`, `android-signing`, `code-sign`, `proxy`. With `--yubikey` the root CA is the one on the YubiKey ([details](docs/scenarios.md)) |
-| `--clients` | | Common names of the client certificates, users, or devices that `--scenario` makes, such as `--scenario vpn --clients alice,bob` |
+| Flag            | Default | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| --------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--chain`       |         | Number of certificates per layer, from the root down (`3`, `1,1`, `1,2,3`). The last layer is the leaves. Cannot be combined with `--spec`                                                                                                                                                                                                                                                                                                                                 |
+| `--name-prefix` |         | Prefix placed in front of the name of every certificate generated by `--chain`                                                                                                                                                                                                                                                                                                                                                                                             |
+| `--spec`        |         | Path to a YAML spec describing the certificates to generate                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `--output-dir`  | `.`     | Output directory for certificates generated by `--spec` or `--chain`                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `--overwrite`   | `false` | With `--spec` or `--chain`, regenerate every certificate instead of reusing the files already in `--output-dir`                                                                                                                                                                                                                                                                                                                                                            |
+| `--export-spec` |         | Write the resolved spec as YAML to this path instead of generating certificates. Works with `--scenario`, `--chain`, `--spec`, or plain flags; `--scenario` without it writes the spec to `--output-dir` and generates the certificates too. `-` writes to standard output                                                                                                                                                                                                 |
+| `--scenario`    |         | Write a commented spec for a common situation to `--output-dir` and generate its certificates, or with `--export-spec` only write the spec. Comma separated: `web`, `local-dev`, `mtls`, `microservices`, `database`, `active-directory`, `kubernetes`, `vpn`, `eap-tls`, `iot`, `kafka`, `docker`, `git`, `ssh`, `ftps`, `ios`, `android`, `android-signing`, `code-sign`, `proxy`. With `--yubikey` the root CA is the one on the YubiKey ([details](docs/scenarios.md)) |
+| `--clients`     |         | Common names of the client certificates, users, or devices that `--scenario` makes, such as `--scenario vpn --clients alice,bob`                                                                                                                                                                                                                                                                                                                                           |
 
 #### YubiKey flags
 
-| Flag | Default | Description |
-| ---- | ------- | ----------- |
-| `--yubikey` | `false` | Sign with the root CA stored on a YubiKey instead of `--parent-public-certificate`/`--parent-private-key` |
-| `--yubikey-generate-root` | `false` | Generate a root CA key on a YubiKey, store its self-signed certificate there, and write it to `--public-certificate`. Supports `ECDSA-256`, `ECDSA-384`, `RSA-2048`, and `RSA-4096` (firmware 5.7+) |
-| `--yubikey-serial` | | Serial number of the YubiKey to use. Required only when more than one is connected |
-| `--yubikey-slot` | `9c` | PIV slot holding the root CA: `9a`, `9c`, `9d`, `9e`, or `82` through `95` |
-| `--yubikey-pin` | | YubiKey PIN, required by `--yubikey` and `--yubikey-generate-root` (defaults to `CERTTOOL_YUBIKEY_PIN`; certtool never prompts) |
-| `--yubikey-management-key` | | Management key in hex for `--yubikey-generate-root` (defaults to `CERTTOOL_YUBIKEY_MANAGEMENT_KEY`, otherwise the PIN-protected or factory default key) |
-| `--yubikey-touch-policy` | `always` | Touch requirement for a key made by `--yubikey-generate-root`: `always` (every signature), `cached` (one touch per 15 seconds), or `never` |
-| `--yubikey-overwrite` | `false` | Allow `--yubikey-generate-root` to replace a slot that already holds a certificate. The old key is destroyed |
+| Flag                       | Default  | Description                                                                                                                                                                                         |
+| -------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--yubikey`                | `false`  | Sign with the root CA stored on a YubiKey instead of `--parent-public-certificate`/`--parent-private-key`                                                                                           |
+| `--yubikey-generate-root`  | `false`  | Generate a root CA key on a YubiKey, store its self-signed certificate there, and write it to `--public-certificate`. Supports `ECDSA-256`, `ECDSA-384`, `RSA-2048`, and `RSA-4096` (firmware 5.7+) |
+| `--yubikey-serial`         |          | Serial number of the YubiKey to use. Required only when more than one is connected                                                                                                                  |
+| `--yubikey-slot`           | `9c`     | PIV slot holding the root CA: `9a`, `9c`, `9d`, `9e`, or `82` through `95`                                                                                                                          |
+| `--yubikey-pin`            |          | YubiKey PIN, required by `--yubikey` and `--yubikey-generate-root` (defaults to `CERTTOOL_YUBIKEY_PIN`; certtool never prompts)                                                                     |
+| `--yubikey-management-key` |          | Management key in hex for `--yubikey-generate-root` (defaults to `CERTTOOL_YUBIKEY_MANAGEMENT_KEY`, otherwise the PIN-protected or factory default key)                                             |
+| `--yubikey-touch-policy`   | `always` | Touch requirement for a key made by `--yubikey-generate-root`: `always` (every signature), `cached` (one touch per 15 seconds), or `never`                                                          |
+| `--yubikey-overwrite`      | `false`  | Allow `--yubikey-generate-root` to replace a slot that already holds a certificate. The old key is destroyed                                                                                        |
 
 #### Encryption flags
 
-| Flag | Default | Description |
-| ---- | ------- | ----------- |
-| `--encrypt-to` | | Encrypt every private key and `.pfx` to these comma-separated age recipients, written with an `.age` suffix: `age1...`, `age1pq1...`, `age1tag1...`, or `age1yubikey1...` (a key on a YubiKey) |
-| `--age-identity-file` | | Age identity files that decrypt encrypted keys certtool reads: `--parent-private-key`, and the keys `--spec` and `--chain` reuse. `CERTTOOL_AGE_IDENTITY` can hold identities too |
-| `--age-yubikey` | `false` | Decrypt those keys with the age key on the YubiKey. Needs the PIN |
+| Flag                  | Default | Description                                                                                                                                                                                    |
+| --------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--encrypt-to`        |         | Encrypt every private key and `.pfx` to these comma-separated age recipients, written with an `.age` suffix: `age1...`, `age1pq1...`, `age1tag1...`, or `age1yubikey1...` (a key on a YubiKey) |
+| `--age-identity-file` |         | Age identity files that decrypt encrypted keys certtool reads: `--parent-private-key`, and the keys `--spec` and `--chain` reuse. `CERTTOOL_AGE_IDENTITY` can hold identities too              |
+| `--age-yubikey`       | `false` | Decrypt those keys with the age key on the YubiKey. Needs the PIN                                                                                                                              |
 
 #### General flags
 
-| Flag | Default | Description |
-| ---- | ------- | ----------- |
+| Flag        | Default | Description                                    |
+| ----------- | ------- | ---------------------------------------------- |
 | `--version` | `false` | Print version and build information, then exit |
 
 ## AI agents
@@ -263,11 +263,11 @@ Claude Code versions before 2.1.275 take two steps: `/plugin marketplace add clo
 
 ## Downloads
 
-| OS | Arch | Link |
-| -- | ---- | ---- |
-| Linux | amd64 | `curl -fLo certtool https://github.com/cloudfra/certtool/releases/latest/download/certtool-linux_amd64 && chmod +x certtool` |
-| Linux | arm64 | `curl -fLo certtool https://github.com/cloudfra/certtool/releases/latest/download/certtool-linux_arm64 && chmod +x certtool` |
-| macOS | arm64 | `curl -fLo certtool https://github.com/cloudfra/certtool/releases/latest/download/certtool-darwin_arm64 && chmod +x certtool` |
+| OS      | Arch  | Link                                                                                                                                                                                                   |
+| ------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Linux   | amd64 | `curl -fLo certtool https://github.com/cloudfra/certtool/releases/latest/download/certtool-linux_amd64 && chmod +x certtool`                                                                           |
+| Linux   | arm64 | `curl -fLo certtool https://github.com/cloudfra/certtool/releases/latest/download/certtool-linux_arm64 && chmod +x certtool`                                                                           |
+| macOS   | arm64 | `curl -fLo certtool https://github.com/cloudfra/certtool/releases/latest/download/certtool-darwin_arm64 && chmod +x certtool`                                                                          |
 | Windows | amd64 | `$ProgressPreference = 'SilentlyContinue'; Invoke-WebRequest -Uri "https://github.com/cloudfra/certtool/releases/latest/download/certtool-windows_amd64.exe" -OutFile "certtool.exe" -UseBasicParsing` |
 | Windows | arm64 | `$ProgressPreference = 'SilentlyContinue'; Invoke-WebRequest -Uri "https://github.com/cloudfra/certtool/releases/latest/download/certtool-windows_arm64.exe" -OutFile "certtool.exe" -UseBasicParsing` |
 
