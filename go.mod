@@ -6,7 +6,7 @@ require (
 	filippo.io/age v1.4.0
 	filippo.io/hpke v0.4.0
 	filippo.io/nistec v0.0.4
-	github.com/go-piv/piv-go/v2 v2.6.0
+	github.com/go-piv/piv-go/v2 v2.7.0
 	github.com/google/go-cmp v0.7.0
 	go.uber.org/zap v1.28.0
 	go.uber.org/zap/exp v0.3.0
