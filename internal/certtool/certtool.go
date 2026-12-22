@@ -92,6 +92,9 @@ type Args struct {
 	// ParentPrivateKey is --parent-private-key.
 	ParentPrivateKey string
 
+	// CreateCSR is --create-csr.
+	CreateCSR string
+
 	// CodeSigning is --code-sign.
 	CodeSigning bool
 	// Target is --target.
@@ -176,6 +179,10 @@ func Run(ctx context.Context, args Args) error {
 		return nil
 	}
 
+	if err := validateRequestModes(args); err != nil {
+		return err
+	}
+
 	if args.Scenario != "" {
 		next, err := runScenario(ctx, args)
 		if err != nil || next == nil {
@@ -195,6 +202,9 @@ func Run(ctx context.Context, args Args) error {
 		return err
 	}
 
+	if args.CreateCSR != "" {
+		return runCreateCSR(ctx, args)
+	}
 	if args.YubiKeyGenerateRoot {
 		return runYubiKeyGenerateRoot(ctx, args)
 	}
