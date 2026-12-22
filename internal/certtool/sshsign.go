@@ -157,6 +157,9 @@ func readSSHCAKey(args Args) (ssh.Signer, error) {
 	if errors.Is(err, certlib.ErrNoAgeIdentity) {
 		return nil, fmt.Errorf("%w; pass --age-identity-file or set %s", err, AgeIdentityEnv)
 	}
+	if errors.Is(err, certlib.ErrNoPrivateKeyPassword) {
+		return nil, fmt.Errorf("%w; set the %s environment variable", err, PrivateKeyPasswordEnv)
+	}
 	if err != nil {
 		return nil, err
 	}

@@ -32,6 +32,10 @@ import (
 // that decrypt encrypted private keys.
 const AgeIdentityEnv = "CERTTOOL_AGE_IDENTITY"
 
+// PrivateKeyPasswordEnv holds the password of private keys that are read as
+// encrypted PKCS#8.
+const PrivateKeyPasswordEnv = "CERTTOOL_PRIVATE_KEY_PASSWORD" //nolint:gosec // The name of an environment variable, not a credential.
+
 // validateEncryption rejects encryption options that would be ignored.
 func validateEncryption(args Args) error {
 	decrypts := args.AgeIdentityFile != "" || args.AgeYubiKey
@@ -49,7 +53,7 @@ func validateEncryption(args Args) error {
 // keyEncryption builds the encryption of the private keys from the options.
 // token is the open YubiKey, needed with --age-yubikey.
 func keyEncryption(args Args, token *yubikey.Token) (*certlib.KeyEncryption, error) {
-	enc := &certlib.KeyEncryption{}
+	enc := &certlib.KeyEncryption{PrivateKeyPassword: os.Getenv(PrivateKeyPasswordEnv)}
 	for _, s := range splitStrings(args.EncryptTo) {
 		r, err := certlib.ParseAgeRecipient(s)
 		if err != nil {

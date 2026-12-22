@@ -587,6 +587,9 @@ func generateAndLogResults(ctx context.Context, specs []certlib.CertificateSpec,
 	if errors.Is(err, certlib.ErrNoAgeIdentity) {
 		return fmt.Errorf("%w; to decrypt it, pass --age-identity-file or --age-yubikey, or set %s; or pass --overwrite to regenerate every certificate", err, AgeIdentityEnv)
 	}
+	if errors.Is(err, certlib.ErrNoPrivateKeyPassword) {
+		return fmt.Errorf("%w; to decrypt it, set the %s environment variable; or pass --overwrite to regenerate every certificate", err, PrivateKeyPasswordEnv)
+	}
 	if errors.Is(err, certlib.ErrExistingFiles) {
 		return fmt.Errorf("%w; or pass --overwrite to regenerate every certificate", err)
 	}
@@ -760,6 +763,9 @@ func certificateArgs(ctx context.Context, args Args, enc *certlib.KeyEncryption)
 // readParent reads --parent-public-certificate and --parent-private-key.
 func readParent(args Args, enc *certlib.KeyEncryption) (*certlib.KeyPair, error) {
 	parent, err := enc.ReadKeyPairFromFile(args.ParentPublicCertificate, args.ParentPrivateKey)
+	if errors.Is(err, certlib.ErrNoPrivateKeyPassword) {
+		return nil, fmt.Errorf("--parent-private-key: %w; set the %s environment variable", err, PrivateKeyPasswordEnv)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("--parent-private-key: %w; to decrypt a key encrypted with age, pass --age-identity-file or --age-yubikey, or set %s", err, AgeIdentityEnv)
 	}
