@@ -297,7 +297,29 @@ Claude Code versions before 2.1.275 take two steps: `/plugin marketplace add clo
 | Windows | amd64 | `$ProgressPreference = 'SilentlyContinue'; Invoke-WebRequest -Uri "https://github.com/cloudfra/certtool/releases/latest/download/certtool-windows_amd64.exe" -OutFile "certtool.exe" -UseBasicParsing` |
 | Windows | arm64 | `$ProgressPreference = 'SilentlyContinue'; Invoke-WebRequest -Uri "https://github.com/cloudfra/certtool/releases/latest/download/certtool-windows_arm64.exe" -OutFile "certtool.exe" -UseBasicParsing` |
 
-For other platforms, install with Go: `go install github.com/cloudfra/certtool/cmd/certtool@latest`.
+### Verify a download
+
+GitHub records the SHA-256 of every release file when it is uploaded. Compare it with the file you have before you run it, to be sure that it is complete and unchanged. The digests are on the [release page](https://github.com/cloudfra/certtool/releases/latest), or with the [GitHub CLI](https://cli.github.com):
+
+```bash
+gh release view --repo cloudfra/certtool --json assets --jq '.assets[] | "\(.digest)  \(.name)"'
+sha256sum certtool                        # Linux
+shasum -a 256 certtool                    # macOS
+(Get-FileHash certtool.exe).Hash          # Windows PowerShell
+```
+
+In automation, download a fixed version instead of `latest` and keep its digest next to the version number, so that a replaced file is refused:
+
+```bash
+curl -fLo certtool https://github.com/cloudfra/certtool/releases/download/v0.10.0/certtool-linux_amd64
+echo "9d2e89b92b17df74c4866a7904f148c9e000d9d9e22beb0cdfe9c23edec751cb  certtool" | sha256sum -c && chmod +x certtool
+```
+
+A digest does not show who built the file. The releases are not signed yet.
+
+### Other platforms
+
+Install with Go: `go install github.com/cloudfra/certtool/cmd/certtool@latest`.
 
 ## Docker Images
 
