@@ -22,6 +22,49 @@ import (
 	"time"
 )
 
+// clockSkew is how far an issued certificate is backdated, so that a machine
+// whose clock is a little slow accepts it right away.
+const clockSkew = 5 * time.Minute
+
+// IssueCertificate certifies pub, a key generated and held elsewhere, with
+// args.Issuer or args.ParentKeyPair. The certificate has only the names in
+// args: unlike GenerateKeyPair it does not add localhost and 127.0.0.1.
+func IssueCertificate(args *Args, pub crypto.PublicKey) (*x509.Certificate, error) {
+	fillDefaults(args)
+
+	template, err := newCertificateTemplate(args, pub)
+	if err != nil {
+		return nil, err
+	}
+	issuer, err := args.issuer()
+	if err != nil {
+		return nil, err
+	}
+	if issuer == nil {
+		return nil, fmt.Errorf("certifying a public key needs an issuer or a parent key pair")
+	}
+
+	if !args.CA && !args.CodeSigning {
+		template.DNSNames, template.IPAddresses, err = subjectAltNames(args.Hostnames)
+		if err != nil {
+			return nil, err
+		}
+		if args.Usage == UsageServer && len(template.DNSNames)+len(template.IPAddresses) == 0 {
+			return nil, fmt.Errorf("a server certificate needs at least one hostname or IP address")
+		}
+	}
+	template.NotBefore = template.NotBefore.Add(-clockSkew)
+	if template.NotBefore.Before(issuer.Certificate.NotBefore) {
+		template.NotBefore = issuer.Certificate.NotBefore
+	}
+
+	der, err := signCertificate(template, pub, issuer, args.CodeSigning)
+	if err != nil {
+		return nil, err
+	}
+	return x509.ParseCertificate(der)
+}
+
 // issuer returns the CA that args sign with, or nil for a self-signed
 // certificate.
 func (args *Args) issuer() (*Issuer, error) {
