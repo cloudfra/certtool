@@ -47,6 +47,9 @@ func TestStubIsUnsupported(t *testing.T) {
 	if _, err := stub.GenerateRoot(nil, TouchNever, false); !errors.Is(err, errors.ErrUnsupported) {
 		t.Errorf("GenerateRoot() err = %v, want errors.ErrUnsupported", err)
 	}
+	if _, err := stub.GenerateIssued(nil, "82", TouchNever, false); !errors.Is(err, errors.ErrUnsupported) {
+		t.Errorf("GenerateIssued() err = %v, want errors.ErrUnsupported", err)
+	}
 	if err := stub.Close(); err != nil {
 		t.Errorf("Close() err = %v, want nil", err)
 	}

@@ -60,6 +60,8 @@ type fakeCard struct {
 
 	openErr      error
 	certErr      error
+	keyInfoErr   error
+	attestErr    error
 	pinPolicyErr error
 	generateErr  error
 	setCertErr   error
@@ -132,11 +134,26 @@ func (c *fakeCard) KeyInfo(slot piv.Slot) (piv.KeyInfo, error) {
 	if !versionAtLeast(c.version, 5, 3) {
 		return piv.KeyInfo{}, fmt.Errorf("command failed: %w", piv.ErrNotFound)
 	}
+	if c.keyInfoErr != nil {
+		return piv.KeyInfo{}, c.keyInfoErr
+	}
 	key, ok := c.keys[slot.Key]
 	if !ok {
 		return piv.KeyInfo{}, fmt.Errorf("command failed: %w", piv.ErrNotFound)
 	}
 	return piv.KeyInfo{PublicKey: key.Public()}, nil
+}
+
+// Attest succeeds for a slot that holds a key. The certificate it returns is
+// empty, because Token only uses whether there is one.
+func (c *fakeCard) Attest(slot piv.Slot) (*x509.Certificate, error) {
+	if c.attestErr != nil {
+		return nil, c.attestErr
+	}
+	if _, ok := c.keys[slot.Key]; !ok {
+		return nil, piv.ErrNotFound
+	}
+	return &x509.Certificate{}, nil
 }
 
 func (c *fakeCard) SetCertificate(key []byte, slot piv.Slot, cert *x509.Certificate) error {
