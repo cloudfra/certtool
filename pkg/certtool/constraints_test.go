@@ -219,3 +219,31 @@ func TestGenerateKeyPair_NameConstraintsInherited(t *testing.T) {
 		}
 	}
 }
+
+// Unlike GenerateKeyPair, which drops the loopback names it adds itself,
+// IssueCertificate has only names the caller asked for, so none may go missing.
+func TestIssueCertificate_LoopbackOutsideConstraints(t *testing.T) {
+	t.Parallel()
+	_, caKP := generateCert(t, &Args{
+		CA:                  true,
+		PermittedDNSDomains: []string{"example.com"},
+		PermittedIPRanges:   mustParseCIDRs(t, "10.0.0.0/8"),
+	})
+	for hostname, want := range map[string]string{
+		"localhost": `only permits the DNS domains example.com, so clients would reject the name "localhost"`,
+		"127.0.0.1": "only permits the IP ranges 10.0.0.0/8, so clients would reject the address 127.0.0.1",
+	} {
+		_, err := IssueCertificate(&Args{ParentKeyPair: caKP, Hostnames: []string{"a.example.com", hostname}}, newTestKey(t).Public())
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("IssueCertificate(%s) err = %v, want it to contain %q", hostname, err, want)
+		}
+	}
+
+	cert, err := IssueCertificate(&Args{ParentKeyPair: caKP, Hostnames: []string{"a.example.com", "10.1.2.3"}}, newTestKey(t).Public())
+	if err != nil {
+		t.Fatalf("IssueCertificate() err = %v", err)
+	}
+	if len(cert.DNSNames) != 1 || len(cert.IPAddresses) != 1 {
+		t.Errorf("names = %v %v, want a.example.com and 10.1.2.3", cert.DNSNames, cert.IPAddresses)
+	}
+}

@@ -52,6 +52,9 @@ func IssueCertificate(args *Args, pub crypto.PublicKey) (*x509.Certificate, erro
 		if args.Usage == UsageServer && len(template.DNSNames)+len(template.IPAddresses) == 0 {
 			return nil, fmt.Errorf("a server certificate needs at least one hostname or IP address")
 		}
+		if err := checkNamesPermitted(issuer.Certificate, template); err != nil {
+			return nil, err
+		}
 	}
 	template.NotBefore = template.NotBefore.Add(-clockSkew)
 	if template.NotBefore.Before(issuer.Certificate.NotBefore) {
