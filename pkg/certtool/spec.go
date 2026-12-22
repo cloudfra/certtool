@@ -828,6 +828,10 @@ func checkReusedKeyPair(spec *CertificateSpec, args *Args, kp *KeyPair, certPath
 		if kp.PFX, err = enc.ReadPrivateFile(existingPFX); err != nil {
 			return nil, fmt.Errorf("%w: cannot read %s: %v", ErrExistingFiles, existingPFX, err)
 		}
+		// The .pfx may be the only copy of another key, so it is never replaced.
+		if msg := reusedPFXProblem(kp.PFX, cert, signer, args.PFXPassword); msg != "" {
+			return nil, fmt.Errorf("%w: %s %s; delete %s to rebuild it from %s and %s", ErrExistingFiles, existingPFX, msg, existingPFX, certPath, keyPath)
+		}
 		return kp, nil
 	}
 	if kp.PFX, err = toPFX(cert, key, args.PFXPassword, legacyPFX); err != nil {
