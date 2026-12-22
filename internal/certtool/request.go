@@ -156,6 +156,7 @@ func runCreateCSR(ctx context.Context, args Args) error {
 	if err := safefile.WritePrivate(args.PrivateKey, keyPEM); err != nil {
 		return fmt.Errorf("--private-key: %w", err)
 	}
+	warnReadable(ctx, nil, args.PrivateKey)
 	logging.FromContext(ctx).Info("created certificate request; compare the fingerprint when it is signed", "csr", args.CreateCSR, "key", args.PrivateKey, "fingerprint", fingerprint)
 	return nil
 }
