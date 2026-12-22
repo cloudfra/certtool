@@ -234,16 +234,8 @@ func (t *Token) Issuer() (*certtool.Issuer, error) {
 // Generating replaces whatever key was in the slot, so GenerateRoot fails if
 // the slot already holds a certificate, unless overwrite is true.
 func (t *Token) GenerateRoot(args *certtool.Args, touchPolicy TouchPolicy, overwrite bool) (*x509.Certificate, error) {
-	keyType := args.GetKeyType()
-	algorithm, err := pivAlgorithm(keyType)
+	key, err := t.newKey(t.slot, args.GetKeyType(), touchPolicy)
 	if err != nil {
-		return nil, err
-	}
-	touch, err := pivTouchPolicy(touchPolicy)
-	if err != nil {
-		return nil, err
-	}
-	if err := t.checkFirmware(keyType, algorithm, touch); err != nil {
 		return nil, err
 	}
 
@@ -262,13 +254,9 @@ func (t *Token) GenerateRoot(args *certtool.Args, touchPolicy TouchPolicy, overw
 		return nil, err
 	}
 
-	pub, err := t.yk.GenerateKey(managementKey, t.slot, piv.Key{
-		Algorithm:   algorithm,
-		PINPolicy:   piv.PINPolicyAlways,
-		TouchPolicy: touch,
-	})
+	pub, err := t.yk.GenerateKey(managementKey, t.slot, key)
 	if err != nil {
-		return nil, t.errorf(err, "cannot generate a %s-%d key", strings.ToUpper(keyType.Algorithm), keyType.KeyLength)
+		return nil, t.errorf(err, "cannot generate a %s key", keyTypeName(args.GetKeyType()))
 	}
 
 	signer, err := t.signer(pub, piv.KeyAuth{PINPolicy: piv.PINPolicyAlways})
@@ -288,17 +276,100 @@ func (t *Token) GenerateRoot(args *certtool.Args, touchPolicy TouchPolicy, overw
 	return cert, nil
 }
 
+// GenerateIssued generates a key in slot and stores a certificate for it there,
+// described by args and signed by the CA in the configured slot. The key is
+// protected by the PIN for every signature and by touchPolicy.
+//
+// Generating replaces whatever key was in slot, so GenerateIssued fails if slot
+// is in use, unless overwrite is true, and always if slot holds the CA.
+// Firmware before 5.3 cannot report a key that has no certificate.
+func (t *Token) GenerateIssued(args *certtool.Args, slot string, touchPolicy TouchPolicy, overwrite bool) (*x509.Certificate, error) {
+	target, err := pivSlot(slot)
+	if err != nil {
+		return nil, err
+	}
+	if target.Key == t.slot.Key {
+		return nil, t.errorf(nil, "the slot holds the CA that signs the new certificate, and generating a key there would destroy it; choose another slot")
+	}
+	key, err := t.newKey(target, args.GetKeyType(), touchPolicy)
+	if err != nil {
+		return nil, err
+	}
+	issuer, err := t.Issuer()
+	if err != nil {
+		return nil, err
+	}
+	if !overwrite {
+		if err := t.checkEmpty(target); err != nil {
+			return nil, err
+		}
+	}
+	managementKey, err := t.managementKey()
+	if err != nil {
+		return nil, err
+	}
+
+	pub, err := t.yk.GenerateKey(managementKey, target, key)
+	if err != nil {
+		return nil, t.slotErrorf(target, err, "cannot generate a %s key", keyTypeName(args.GetKeyType()))
+	}
+	args.Issuer = issuer
+	cert, err := certtool.IssueCertificate(args, pub)
+	if err != nil {
+		return nil, t.slotErrorf(target, err, "generated a new key but cannot sign its certificate, so the slot now holds a key without a matching certificate; rerun with overwrite to replace it")
+	}
+	if err := t.yk.SetCertificate(managementKey, target, cert); err != nil {
+		return nil, t.slotErrorf(target, err, "generated a new key but cannot store its certificate, so the slot now holds a key without a matching certificate; rerun with overwrite to replace it")
+	}
+	return cert, nil
+}
+
+// checkEmpty returns an error if slot holds a certificate or a key.
+func (t *Token) checkEmpty(slot piv.Slot) error {
+	existing, err := t.yk.Certificate(slot)
+	switch {
+	case err == nil:
+		return t.slotErrorf(slot, nil, "the slot already holds the certificate %q, and generating a key would destroy its key; choose another slot or overwrite it explicitly", existing.Subject.CommonName)
+	case !errors.Is(err, piv.ErrNotFound):
+		return t.slotErrorf(slot, err, "cannot check whether the slot is empty")
+	case t.slotPublicKey(slot) != nil:
+		return t.slotErrorf(slot, nil, "the slot already holds a key without a certificate, and generating a key would destroy it; choose another slot or overwrite it explicitly")
+	}
+	return nil
+}
+
+// newKey returns the options that generate a keyType key in slot, or an error
+// if this YubiKey cannot make one.
+func (t *Token) newKey(slot piv.Slot, keyType *certtool.KeyType, touchPolicy TouchPolicy) (piv.Key, error) {
+	algorithm, err := pivAlgorithm(keyType)
+	if err != nil {
+		return piv.Key{}, err
+	}
+	touch, err := pivTouchPolicy(touchPolicy)
+	if err != nil {
+		return piv.Key{}, err
+	}
+	if err := t.checkFirmware(slot, keyType, algorithm, touch); err != nil {
+		return piv.Key{}, err
+	}
+	return piv.Key{Algorithm: algorithm, PINPolicy: piv.PINPolicyAlways, TouchPolicy: touch}, nil
+}
+
+func keyTypeName(keyType *certtool.KeyType) string {
+	return fmt.Sprintf("%s-%d", strings.ToUpper(keyType.Algorithm), keyType.KeyLength)
+}
+
 // checkFirmware returns an error if the YubiKey firmware is too old for the
 // key algorithm or touch policy, before anything is changed on the YubiKey.
-func (t *Token) checkFirmware(keyType *certtool.KeyType, algorithm piv.Algorithm, touch piv.TouchPolicy) error {
+func (t *Token) checkFirmware(slot piv.Slot, keyType *certtool.KeyType, algorithm piv.Algorithm, touch piv.TouchPolicy) error {
 	v := t.yk.Version()
 	switch {
 	case (algorithm == piv.AlgorithmRSA3072 || algorithm == piv.AlgorithmRSA4096) && !versionAtLeast(v, 5, 7):
-		return t.errorf(nil, "%s-%d keys need YubiKey firmware 5.7 or newer; use ECDSA-384, ECDSA-256, or RSA-2048", strings.ToUpper(keyType.Algorithm), keyType.KeyLength)
+		return t.slotErrorf(slot, nil, "%s keys need YubiKey firmware 5.7 or newer; use ECDSA-384, ECDSA-256, or RSA-2048", keyTypeName(keyType))
 	case algorithm == piv.AlgorithmEC384 && !versionAtLeast(v, 4, 0):
-		return t.errorf(nil, "ECDSA-384 keys need YubiKey firmware 4.0 or newer; use ECDSA-256 or RSA-2048")
+		return t.slotErrorf(slot, nil, "ECDSA-384 keys need YubiKey firmware 4.0 or newer; use ECDSA-256 or RSA-2048")
 	case touch != piv.TouchPolicyNever && !versionAtLeast(v, 4, 0):
-		return t.errorf(nil, "touch policies need YubiKey firmware 4.0 or newer; use the never touch policy")
+		return t.slotErrorf(slot, nil, "touch policies need YubiKey firmware 4.0 or newer; use the never touch policy")
 	}
 	return nil
 }
@@ -526,7 +597,7 @@ func pivSlot(s string) (piv.Slot, error) {
 }
 
 func pivAlgorithm(keyType *certtool.KeyType) (piv.Algorithm, error) {
-	switch fmt.Sprintf("%s-%d", strings.ToUpper(keyType.Algorithm), keyType.KeyLength) {
+	switch keyTypeName(keyType) {
 	case "ECDSA-256":
 		return piv.AlgorithmEC256, nil
 	case "ECDSA-384":
