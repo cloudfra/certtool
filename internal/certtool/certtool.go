@@ -338,7 +338,7 @@ func validateModes(args Args) error {
 	if !args.YubiKeyGenerateRoot && args.YubiKeyKeySlot == "" && (args.YubiKeyOverwrite || args.YubiKeyTouchPolicy != defaults.YubiKeyTouchPolicy) {
 		return errors.New("--yubikey-touch-policy and --yubikey-overwrite only apply to --yubikey-generate-root and --yubikey-key-slot")
 	}
-	if !args.YubiKey && !args.YubiKeyGenerateRoot && !args.AgeYubiKey && (args.YubiKeySerial != "" || args.YubiKeySlot != defaults.YubiKeySlot || args.YubiKeyPIN != "" || args.YubiKeyManagementKey != "") {
+	if !args.YubiKey && !args.YubiKeyGenerateRoot && !args.AgeYubiKey && args.YubiKeyKeySlot == "" && (args.YubiKeySerial != "" || args.YubiKeySlot != defaults.YubiKeySlot || args.YubiKeyPIN != "" || args.YubiKeyManagementKey != "") {
 		return errors.New("the --yubikey-* options need --yubikey, --yubikey-generate-root, or --age-yubikey")
 	}
 	if err := validateEncryption(args); err != nil {
@@ -375,6 +375,8 @@ func yubiKeyConfig(ctx context.Context, args Args) (yubikey.Config, error) {
 		switch {
 		case args.YubiKeyGenerateRoot:
 			mode = "--yubikey-generate-root"
+		case args.YubiKeyKeySlot != "" && !args.YubiKey:
+			mode = "--yubikey-key-slot"
 		case args.AgeYubiKey && !args.YubiKey:
 			mode = "--age-yubikey"
 		}
@@ -692,9 +694,8 @@ func certificateArgs(ctx context.Context, args Args, enc *certlib.KeyEncryption)
 	var parent *certlib.KeyPair
 	if args.ParentPublicCertificate != "" {
 		var err error
-		parent, err = enc.ReadKeyPairFromFile(args.ParentPublicCertificate, args.ParentPrivateKey)
-		if err != nil {
-			return nil, fmt.Errorf("--parent-private-key: %w; to decrypt a key encrypted with age, pass --age-identity-file or --age-yubikey, or set %s", err, AgeIdentityEnv)
+		if parent, err = readParent(args, enc); err != nil {
+			return nil, err
 		}
 	}
 
@@ -733,6 +734,15 @@ func certificateArgs(ctx context.Context, args Args, enc *certlib.KeyEncryption)
 		Target:              args.Target,
 		PFXPassword:         pfxPassword(args),
 	}, nil
+}
+
+// readParent reads --parent-public-certificate and --parent-private-key.
+func readParent(args Args, enc *certlib.KeyEncryption) (*certlib.KeyPair, error) {
+	parent, err := enc.ReadKeyPairFromFile(args.ParentPublicCertificate, args.ParentPrivateKey)
+	if err != nil {
+		return nil, fmt.Errorf("--parent-private-key: %w; to decrypt a key encrypted with age, pass --age-identity-file or --age-yubikey, or set %s", err, AgeIdentityEnv)
+	}
+	return parent, nil
 }
 
 func stringToKeyType(keyType string) (string, int, error) {

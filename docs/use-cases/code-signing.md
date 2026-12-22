@@ -110,6 +110,8 @@ certtool --yubikey --code-sign --common-name "Acme Release" --organization Acme 
 
 certtool refuses a slot that is in use, and never generates a key in the root's own slot. On firmware before 5.3, a key that was imported without a certificate may go unnoticed, and `ykman piv info` does not show it either, so there use a slot you know is free.
 
+A CA in a file can sign the certificate too: replace `--yubikey` with `--parent-public-certificate` and `--parent-private-key`. That CA must allow code signing. One made with `--ca` only allows TLS, so certtool refuses it before generating the key.
+
 To replace the key later, add `--yubikey-overwrite`. The old key is destroyed.
 
 Every signature with the new key needs the PIN and, by default, a touch. `--yubikey-touch-policy` changes that.
