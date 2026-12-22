@@ -153,6 +153,19 @@ type Args struct {
 	// AgeYubiKey is --age-yubikey.
 	AgeYubiKey bool
 
+	// SSHSignKey is --ssh-sign-key.
+	SSHSignKey string
+	// SSHCAKey is --ssh-ca-key.
+	SSHCAKey string
+	// SSHHost is --ssh-host.
+	SSHHost bool
+	// SSHPrincipals is --ssh-principals, comma separated.
+	SSHPrincipals string
+	// SSHKeyID is --ssh-key-id.
+	SSHKeyID string
+	// SSHExtensions is --ssh-extensions, comma separated.
+	SSHExtensions string
+
 	// Version is --version.
 	Version bool
 }
@@ -173,6 +186,7 @@ func DefaultArgs() Args {
 		YubiKeySlot:        yubikey.DefaultSlot,
 		YubiKeyTouchPolicy: string(yubikey.DefaultTouchPolicy),
 		MaxPathLen:         -1,
+		SSHExtensions:      "permit-pty",
 	}
 }
 
@@ -189,6 +203,12 @@ func Run(ctx context.Context, args Args) error {
 	}
 	if err := validateRequestModes(args); err != nil {
 		return err
+	}
+	if err := validateSSHSign(args); err != nil {
+		return err
+	}
+	if args.SSHSignKey != "" {
+		return runSSHSign(ctx, args)
 	}
 
 	if args.Scenario != "" {

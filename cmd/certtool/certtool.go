@@ -97,6 +97,13 @@ func parseFlags(fs *flag.FlagSet, arguments []string) (certtool.Args, error) {
 	fs.StringVar(&args.AgeIdentityFile, "age-identity-file", args.AgeIdentityFile, "Comma-separated age identity files (AGE-SECRET-KEY-1...) that decrypt an encrypted --parent-private-key or the encrypted keys --spec and --chain reuse. The "+certtool.AgeIdentityEnv+" environment variable can hold identities too.")
 	fs.BoolVar(&args.AgeYubiKey, "age-yubikey", args.AgeYubiKey, "Decrypt keys encrypted to an age1yubikey or age1tag recipient with the YubiKey: certtool searches slots 82 through 95 and 9d. Needs the PIN, and a touch if the key requires one; uses --yubikey-serial.")
 
+	fs.StringVar(&args.SSHSignKey, "ssh-sign-key", args.SSHSignKey, "Sign the OpenSSH public key in this file with --ssh-ca-key and write the certificate next to it: id.pub gives id-cert.pub. Needs --ssh-principals and --ssh-key-id, and is valid for --validity. Prints the line that makes others trust the CA.")
+	fs.StringVar(&args.SSHCAKey, "ssh-ca-key", args.SSHCAKey, "Private key of the SSH certificate authority for --ssh-sign-key, in OpenSSH or PEM format. A key encrypted with age needs --age-identity-file.")
+	fs.BoolVar(&args.SSHHost, "ssh-host", args.SSHHost, "Make a host certificate, which clients check, instead of a user certificate, which servers check.")
+	fs.StringVar(&args.SSHPrincipals, "ssh-principals", args.SSHPrincipals, "Comma-separated names the SSH certificate is valid for: login names, or with --ssh-host the host names and IP addresses that clients connect to.")
+	fs.StringVar(&args.SSHKeyID, "ssh-key-id", args.SSHKeyID, "Name of the SSH certificate in the server's log, such as alice@laptop.")
+	fs.StringVar(&args.SSHExtensions, "ssh-extensions", args.SSHExtensions, "Comma-separated permissions of an SSH user certificate: permit-pty, permit-port-forwarding, permit-agent-forwarding, permit-X11-forwarding, permit-user-rc, no-touch-required. Empty permits only running commands.")
+
 	fs.BoolVar(&args.Version, "version", args.Version, "Print version and build information, then exit.")
 
 	err := fs.Parse(arguments)

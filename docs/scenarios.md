@@ -1088,8 +1088,8 @@ It writes certs/ssh.yaml and generates the certificates in it:
 # Clients pin it, so the first connection is not a guess: add a line to ~/.ssh/known_hosts with sftp.example.com followed by the
 # type and data in ssh-host-sftp-example-com.key.pub. SFTP and SCP clients, such as WinSCP and FileZilla, show the same key's fingerprint:
 # ssh-keygen -lf ssh-host-sftp-example-com.key.pub.
-# SSH uses only the key: certtool writes a certificate too, which SSH ignores. certtool does not make OpenSSH certificates
-# (ssh-keygen -s), so each key is trusted on its own.
+# SSH uses only the key: certtool writes a certificate too, which SSH ignores. Each key is trusted on
+# its own; to trust an SSH CA instead, sign the .key.pub files with --ssh-sign-key.
 - commonName: sftp.example.com
   keyType: ECDSA-256
   # 10 years. SSH ignores it.

@@ -7,8 +7,8 @@ clientsHelp: the users or automation accounts that log in, one key each
 */ -}}
 
 {{- define "ssh.note" }}
-# SSH uses only the key: certtool writes a certificate too, which SSH ignores. certtool does not make OpenSSH certificates
-# (ssh-keygen -s), so each key is trusted on its own.
+# SSH uses only the key: certtool writes a certificate too, which SSH ignores. Each key is trusted on
+# its own; to trust an SSH CA instead, sign the .key.pub files with --ssh-sign-key.
 {{- end }}
 
 {{- range $i, $hostname := .Hostnames }}
