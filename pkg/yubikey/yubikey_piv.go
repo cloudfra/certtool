@@ -293,12 +293,26 @@ func (t *Token) GenerateIssued(args *certtool.Args, slot string, touchPolicy Tou
 	if target.Key == t.slot.Key {
 		return nil, t.errorf(nil, "the slot holds the CA that signs the new certificate, and generating a key there would destroy it; choose another slot")
 	}
+	issuer, err := t.Issuer()
+	if err != nil {
+		return nil, err
+	}
+	return t.GenerateIssuedBy(issuer, args, slot, touchPolicy, overwrite)
+}
+
+// GenerateIssuedBy is GenerateIssued with a CA held elsewhere, such as an
+// offline root in a file or a CA on another YubiKey, so this YubiKey does not
+// need one.
+func (t *Token) GenerateIssuedBy(issuer *certtool.Issuer, args *certtool.Args, slot string, touchPolicy TouchPolicy, overwrite bool) (*x509.Certificate, error) {
+	target, err := pivSlot(slot)
+	if err != nil {
+		return nil, err
+	}
 	key, err := t.newKey(target, args.GetKeyType(), touchPolicy)
 	if err != nil {
 		return nil, err
 	}
-	issuer, err := t.Issuer()
-	if err != nil {
+	if err := t.checkIssuerFor(target, issuer); err != nil {
 		return nil, err
 	}
 	if !overwrite {
@@ -307,7 +321,7 @@ func (t *Token) GenerateIssued(args *certtool.Args, slot string, touchPolicy Tou
 		}
 	}
 	if err := checkIssuable(args, issuer.Certificate); err != nil {
-		return nil, t.errorf(err, "the CA cannot sign this certificate")
+		return nil, t.slotErrorf(target, err, "the CA cannot sign this certificate")
 	}
 	managementKey, err := t.managementKey()
 	if err != nil {
@@ -327,6 +341,21 @@ func (t *Token) GenerateIssued(args *certtool.Args, slot string, touchPolicy Tou
 		return nil, t.slotErrorf(target, err, "generated a new key but cannot store its certificate, so the slot now holds a key without a matching certificate; rerun with overwrite to replace it")
 	}
 	return cert, nil
+}
+
+// checkIssuerFor returns an error if issuer cannot sign, or if generating a key
+// in target would destroy its key.
+func (t *Token) checkIssuerFor(target piv.Slot, issuer *certtool.Issuer) error {
+	if issuer == nil || issuer.Certificate == nil || issuer.Signer == nil {
+		return t.slotErrorf(target, nil, "generating a key there needs a CA with a certificate and a key to sign its certificate")
+	}
+	if pub, ok := issuer.Certificate.PublicKey.(interface{ Equal(crypto.PublicKey) bool }); !ok || !pub.Equal(issuer.Signer.Public()) {
+		return t.slotErrorf(target, nil, "the certificate of the CA %q does not match the key that would sign with it", issuer.Certificate.Subject.CommonName)
+	}
+	if existing, err := t.yk.Certificate(target); err == nil && existing.Equal(issuer.Certificate) {
+		return t.slotErrorf(target, nil, "the slot holds the CA that signs the new certificate, and generating a key there would destroy it; choose another slot")
+	}
+	return nil
 }
 
 // checkIssuable returns an error if ca would not sign the certificate that args

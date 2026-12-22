@@ -612,6 +612,22 @@ func TestRunUnusableFilesSuggestOverwrite(t *testing.T) {
 	}
 }
 
+func TestValidateModesStrictDir(t *testing.T) {
+	for name, set := range map[string]func(*Args){
+		"single certificate": func(*Args) {},
+		"export":             func(a *Args) { a.Chain, a.ExportSpec = "1", "out.yaml" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			args := DefaultArgs()
+			args.StrictDir = true
+			set(&args)
+			if err := validateModes(args); err == nil || !strings.Contains(err.Error(), "--strict-dir only applies to") {
+				t.Errorf("validateModes() err = %v, want it to reject --strict-dir", err)
+			}
+		})
+	}
+}
+
 func TestValidateModesOverwrite(t *testing.T) {
 	args := DefaultArgs()
 	args.Overwrite = true

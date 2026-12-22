@@ -73,6 +73,7 @@ func TestParseFlags(t *testing.T) {
 		"--scenario", "web,code-sign",
 		"--clients", "billing,orders",
 		"--overwrite",
+		"--strict-dir",
 		"--yubikey",
 		"--yubikey-generate-root",
 		"--yubikey-serial", "1234567",
@@ -85,6 +86,12 @@ func TestParseFlags(t *testing.T) {
 		"--encrypt-to", "age1a,age1b",
 		"--age-identity-file", "id.txt",
 		"--age-yubikey",
+		"--ssh-sign-key", "id.pub",
+		"--ssh-ca-key", "ssh-ca.key",
+		"--ssh-host",
+		"--ssh-principals", "alice,deploy",
+		"--ssh-key-id", "alice@laptop",
+		"--ssh-extensions", "permit-pty",
 		"--version",
 	})
 	if err != nil {
@@ -123,6 +130,7 @@ func TestParseFlags(t *testing.T) {
 		Scenario:                "web,code-sign",
 		Clients:                 "billing,orders",
 		Overwrite:               true,
+		StrictDir:               true,
 		YubiKey:                 true,
 		YubiKeyGenerateRoot:     true,
 		YubiKeySerial:           "1234567",
@@ -135,6 +143,12 @@ func TestParseFlags(t *testing.T) {
 		EncryptTo:               "age1a,age1b",
 		AgeIdentityFile:         "id.txt",
 		AgeYubiKey:              true,
+		SSHSignKey:              "id.pub",
+		SSHCAKey:                "ssh-ca.key",
+		SSHHost:                 true,
+		SSHPrincipals:           "alice,deploy",
+		SSHKeyID:                "alice@laptop",
+		SSHExtensions:           "permit-pty",
 		Version:                 true,
 	}
 	if diff := cmp.Diff(want, args); diff != "" {

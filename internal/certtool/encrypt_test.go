@@ -214,3 +214,16 @@ func TestRunParentKeyPassword(t *testing.T) {
 		t.Errorf("Run() err = %v", err)
 	}
 }
+
+func TestReadSSHCAKeyPassword(t *testing.T) {
+	args := DefaultArgs()
+	args.SSHCAKey = filepath.Join("..", "..", "pkg", "certtool", "testdata", "encrypted-keys", "pbkdf2-sha256-aes256.pem")
+	t.Setenv(PrivateKeyPasswordEnv, "")
+	if _, err := readSSHCAKey(args); err == nil || !strings.Contains(err.Error(), PrivateKeyPasswordEnv) {
+		t.Errorf("readSSHCAKey() without the password err = %v, want it to name %s", err, PrivateKeyPasswordEnv)
+	}
+	t.Setenv(PrivateKeyPasswordEnv, "correct horse")
+	if _, err := readSSHCAKey(args); err != nil {
+		t.Errorf("readSSHCAKey() err = %v", err)
+	}
+}

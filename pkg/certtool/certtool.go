@@ -642,34 +642,43 @@ func checkIssuer(issuer *x509.Certificate, template *x509.Certificate, now time.
 // error, because clients would reject the certificate. Names of a kind the
 // issuer does not constrain are left alone.
 func applyNameConstraints(issuer *x509.Certificate, template *x509.Certificate) error {
-	cn := issuer.Subject.CommonName
-	if len(issuer.PermittedDNSDomains) > 0 {
-		var kept []string
-		for _, name := range template.DNSNames {
-			switch {
-			case dnsNamePermitted(name, issuer.PermittedDNSDomains):
-				kept = append(kept, name)
-			case name == "localhost":
-			default:
-				return fmt.Errorf("parent certificate %q only permits the DNS domains %s, so clients would reject the name %q", cn, strings.Join(issuer.PermittedDNSDomains, ", "), name)
-			}
+	template.DNSNames = slices.DeleteFunc(template.DNSNames, func(name string) bool {
+		return name == "localhost" && checkDNSNamePermitted(issuer, name) != nil
+	})
+	template.IPAddresses = slices.DeleteFunc(template.IPAddresses, func(ip net.IP) bool {
+		return ip.Equal(net.IPv4(127, 0, 0, 1)) && checkIPPermitted(issuer, ip) != nil
+	})
+	return checkNamesPermitted(issuer, template)
+}
+
+// checkNamesPermitted returns an error if template has a name that issuer's
+// name constraints do not permit.
+func checkNamesPermitted(issuer, template *x509.Certificate) error {
+	for _, name := range template.DNSNames {
+		if err := checkDNSNamePermitted(issuer, name); err != nil {
+			return err
 		}
-		template.DNSNames = kept
 	}
-	if len(issuer.PermittedIPRanges) > 0 {
-		var kept []net.IP
-		for _, ip := range template.IPAddresses {
-			switch {
-			case ipPermitted(ip, issuer.PermittedIPRanges):
-				kept = append(kept, ip)
-			case ip.Equal(net.IPv4(127, 0, 0, 1)):
-			default:
-				return fmt.Errorf("parent certificate %q only permits the IP ranges %s, so clients would reject the address %s", cn, ipRangeNames(issuer.PermittedIPRanges), ip)
-			}
+	for _, ip := range template.IPAddresses {
+		if err := checkIPPermitted(issuer, ip); err != nil {
+			return err
 		}
-		template.IPAddresses = kept
 	}
 	return nil
+}
+
+func checkDNSNamePermitted(issuer *x509.Certificate, name string) error {
+	if len(issuer.PermittedDNSDomains) == 0 || dnsNamePermitted(name, issuer.PermittedDNSDomains) {
+		return nil
+	}
+	return fmt.Errorf("parent certificate %q only permits the DNS domains %s, so clients would reject the name %q", issuer.Subject.CommonName, strings.Join(issuer.PermittedDNSDomains, ", "), name)
+}
+
+func checkIPPermitted(issuer *x509.Certificate, ip net.IP) error {
+	if len(issuer.PermittedIPRanges) == 0 || ipPermitted(ip, issuer.PermittedIPRanges) {
+		return nil
+	}
+	return fmt.Errorf("parent certificate %q only permits the IP ranges %s, so clients would reject the address %s", issuer.Subject.CommonName, ipRangeNames(issuer.PermittedIPRanges), ip)
 }
 
 // inheritNameConstraints gives a CA template its issuer's name constraints when
