@@ -18,6 +18,7 @@
 | `--parent-public-certificate` |                                                               | Issuer certificate. Requires `--parent-private-key`.                                                                                                                                                           |
 | `--parent-private-key`        |                                                               | Issuer private key, as unencrypted PEM (PKCS#1, SEC 1, or PKCS#8). Requires `--parent-public-certificate`.                                                                                                     |
 | `--create-csr`                |                                                               | Request file (PEM) to write for a new key, for a CA elsewhere to sign. `--private-key` must not exist yet. Uses the subject, `--hostnames`, `--key-type`; the CA decides the rest, such as `--ca`.             |
+| `--sign-csr`                  |                                                               | Request to sign with `--yubikey` or `--parent-public-certificate`, writing `--public-certificate`. Only its key is used; names, `--ca`, and `--validity` come from flags. Requires `--common-name`.            |
 
 ## Subject
 

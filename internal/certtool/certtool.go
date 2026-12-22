@@ -21,6 +21,7 @@ package certtool
 
 import (
 	"context"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"os"
@@ -94,6 +95,8 @@ type Args struct {
 
 	// CreateCSR is --create-csr.
 	CreateCSR string
+	// SignCSR is --sign-csr.
+	SignCSR string
 
 	// CodeSigning is --code-sign.
 	CodeSigning bool
@@ -213,6 +216,16 @@ func Run(ctx context.Context, args Args) error {
 		logging.FromContext(ctx).Warn("--yubikey is set with --export-spec; the exported spec does not record the YubiKey issuer")
 	}
 
+	// Read the request first, so that a bad file never costs a touch of the
+	// YubiKey.
+	var csr *x509.CertificateRequest
+	if args.SignCSR != "" {
+		var err error
+		if csr, err = readRequest(args.SignCSR); err != nil {
+			return err
+		}
+	}
+
 	var issuer *certlib.Issuer
 	var token *yubikey.Token
 	if (args.YubiKey && args.ExportSpec == "") || args.AgeYubiKey {
@@ -250,6 +263,9 @@ func Run(ctx context.Context, args Args) error {
 		return err
 	}
 	certArgs.Issuer = issuer
+	if csr != nil {
+		return runSignCSR(ctx, args, certArgs, csr)
+	}
 	return generateAndWriteKeyPair(ctx, args, certArgs, enc)
 }
 
