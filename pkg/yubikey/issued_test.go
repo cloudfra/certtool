@@ -19,7 +19,9 @@ package yubikey
 import (
 	"crypto/ecdsa"
 	"crypto/x509"
+	"encoding/hex"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -112,6 +114,10 @@ func TestGenerateIssued_Occupied(t *testing.T) {
 	}{
 		"certificate": {func(*fakeCard) {}, `"Old Release"`},
 		"key only":    {func(c *fakeCard) { delete(c.certs, releaseSlot) }, "already holds a key"},
+		"key only on old firmware": {func(c *fakeCard) {
+			delete(c.certs, releaseSlot)
+			c.version = piv.Version{Major: 5, Minor: 2, Patch: 4}
+		}, "already holds a key"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			card := newCard(t)
@@ -193,5 +199,88 @@ func TestGenerateIssued_FailureAfterGenerating(t *testing.T) {
 			_, err := token.GenerateIssued(releaseArgs(), "82", TouchAlways, false)
 			wantErr(t, err, "slot 82", "boom", "rerun with overwrite")
 		})
+	}
+}
+
+// A slot that cannot be read may hold a key, so it must not count as empty.
+func TestGenerateIssued_UnreadableSlot(t *testing.T) {
+	for name, change := range map[string]func(*fakeCard){
+		"metadata": func(c *fakeCard) { c.keyInfoErr = errors.New("boom") },
+		"attestation": func(c *fakeCard) {
+			c.version = piv.Version{Major: 5, Minor: 2, Patch: 4}
+			c.attestErr = errors.New("boom")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			card := newFakeCard(fakeSerial)
+			putRoot(t, card, piv.SlotSignature, nil)
+			change(card)
+			token := openFake(t, card, pinConfig())
+
+			_, err := token.GenerateIssued(releaseArgs(), "82", TouchAlways, false)
+			wantErr(t, err, "slot 82", "cannot check whether the slot is empty", "boom")
+			if len(card.generated) != 0 {
+				t.Error("a key was generated")
+			}
+		})
+	}
+}
+
+// Renewing with overwrite must not lose the old key to a mistake that can be
+// found first.
+func TestGenerateIssued_OverwriteKeepsKeyOnError(t *testing.T) {
+	managementKey := hex.EncodeToString(piv.DefaultManagementKey)
+	for name, tc := range map[string]struct {
+		cfg     Config
+		mutate  func(*x509.Certificate)
+		args    func(*certtool.Args)
+		want    string
+		retries int
+	}{
+		"wrong PIN": {cfg: Config{PIN: "654321", ManagementKey: managementKey}, want: "the PIN is incorrect, 2 attempts remain", retries: 2},
+		"short PIN": {cfg: Config{PIN: "1", ManagementKey: managementKey}, want: "the PIN must be", retries: 3},
+		"TLS only CA": {
+			cfg:     pinConfig(),
+			mutate:  func(c *x509.Certificate) { c.ExtKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth} },
+			want:    "code signing",
+			retries: 3,
+		},
+		"bad arguments": {cfg: pinConfig(), args: func(a *certtool.Args) { a.EmailAddresses = []string{"a@example.com"} }, want: "cannot have email addresses", retries: 3},
+	} {
+		t.Run(name, func(t *testing.T) {
+			card := newFakeCard(fakeSerial)
+			putRoot(t, card, piv.SlotSignature, tc.mutate)
+			slot, _ := piv.RetiredKeyManagementSlot(releaseSlot)
+			putRoot(t, card, slot, nil)
+			old := card.keys[releaseSlot]
+			token := openFake(t, card, tc.cfg)
+			args := releaseArgs()
+			if tc.args != nil {
+				tc.args(args)
+			}
+
+			_, err := token.GenerateIssued(args, "82", TouchAlways, true)
+			wantErr(t, err, tc.want)
+			if card.keys[releaseSlot] != old {
+				t.Error("the old key was destroyed")
+			}
+			if card.retries != tc.retries || card.signs != 0 {
+				t.Errorf("%d PIN attempts left and %d signatures, want %d and none", card.retries, card.signs, tc.retries)
+			}
+		})
+	}
+}
+
+// Saying that a merely incorrect PIN is blocked would send people to the PUK.
+func TestGenerateIssued_IncorrectPINIsNotBlocked(t *testing.T) {
+	card := newFakeCard(fakeSerial)
+	putRoot(t, card, piv.SlotSignature, nil)
+	card.signErr = piv.AuthErr{Retries: 2}
+	token := openFake(t, card, pinConfig())
+
+	_, err := token.GenerateIssued(releaseArgs(), "82", TouchAlways, false)
+	wantErr(t, err, "the PIN is incorrect, 2 attempts remain")
+	if strings.Contains(err.Error(), "the PIN is blocked") || strings.Count(err.Error(), "the PIN is incorrect") != 1 {
+		t.Errorf("err = %q, want it to say once that the PIN is incorrect, and not that it is blocked", err)
 	}
 }
