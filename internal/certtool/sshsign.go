@@ -52,11 +52,18 @@ func validateSSHSign(args Args) error {
 	others.SSHSignKey, others.SSHCAKey, others.SSHHost = "", "", false
 	others.SSHPrincipals, others.SSHKeyID, others.SSHExtensions = "", "", defaults.SSHExtensions
 	others.Validity, others.AgeIdentityFile = defaults.Validity, ""
+	if args.YubiKey {
+		others.YubiKey, others.YubiKeySerial, others.YubiKeySlot, others.YubiKeyPIN = false, "", defaults.YubiKeySlot, ""
+	}
 	switch {
 	case others != defaults:
-		return errors.New("--ssh-sign-key only takes the other --ssh-* options, --validity, and --age-identity-file")
-	case args.SSHCAKey == "":
-		return errors.New("--ssh-sign-key needs --ssh-ca-key, the private key of the SSH certificate authority")
+		return errors.New("--ssh-sign-key only takes the other --ssh-* options, --validity, --age-identity-file, and --yubikey with its serial number, slot, and PIN")
+	case args.SSHCAKey != "" && args.YubiKey:
+		return errors.New("--ssh-ca-key and --yubikey are mutually exclusive: each is the CA to sign with")
+	case args.YubiKey && args.AgeIdentityFile != "":
+		return errors.New("--age-identity-file decrypts --ssh-ca-key, so it does not apply to --yubikey")
+	case args.SSHCAKey == "" && !args.YubiKey:
+		return errors.New("--ssh-sign-key needs --ssh-ca-key, the private key of the SSH certificate authority, or --yubikey")
 	case args.SSHPrincipals == "":
 		return errors.New("--ssh-sign-key needs --ssh-principals, the login names or hosts the certificate is valid for")
 	case args.SSHKeyID == "":
@@ -74,8 +81,22 @@ func runSSHSign(ctx context.Context, args Args) error {
 	if err != nil {
 		return fmt.Errorf("--ssh-sign-key: %w", err)
 	}
-	ca, err := readSSHCAKey(args)
-	if err != nil {
+	var ca ssh.Signer
+	if args.YubiKey {
+		token, err := openYubiKey(ctx, args)
+		if err != nil {
+			return err
+		}
+		defer closeYubiKey(ctx, token)
+		issuer, err := token.Issuer()
+		if err != nil {
+			return err
+		}
+		if ca, err = ssh.NewSignerFromSigner(issuer.Signer); err != nil {
+			return err
+		}
+		warnFactoryDefaults(ctx, token)
+	} else if ca, err = readSSHCAKey(args); err != nil {
 		return fmt.Errorf("--ssh-ca-key: %w", err)
 	}
 	certArgs := &certlib.SSHCertificateArgs{

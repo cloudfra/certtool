@@ -205,3 +205,34 @@ func TestRunSSHSign_Errors(t *testing.T) {
 		})
 	}
 }
+
+// The options must be accepted and the key to sign read before the YubiKey is
+// opened. Serial 1 is not a real YubiKey.
+func TestRunSSHSign_YubiKey(t *testing.T) {
+	good := sshSignArgs(t)
+	good.SSHCAKey = ""
+	good.YubiKey, good.YubiKeySlot, good.YubiKeySerial, good.YubiKeyPIN = true, "83", "1", "123456"
+	err := Run(t.Context(), good)
+	if err == nil || strings.Contains(err.Error(), "--ssh") {
+		t.Errorf("Run() err = %v, want one from opening the YubiKey", err)
+	}
+
+	for name, tc := range map[string]struct {
+		set  func(*Args)
+		want string
+	}{
+		"two CAs":             {func(a *Args) { a.SSHCAKey = "ca.key" }, "--ssh-ca-key and --yubikey"},
+		"no such key":         {func(a *Args) { a.SSHSignKey += "x" }, "--ssh-sign-key"},
+		"no PIN":              {func(a *Args) { a.YubiKeyPIN = "" }, "--yubikey-pin"},
+		"slot, not --yubikey": {func(a *Args) { a.YubiKey, a.SSHCAKey = false, "ca.key" }, "--ssh-sign-key only takes"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv(YubiKeyPINEnv, "")
+			args := good
+			tc.set(&args)
+			if err := Run(t.Context(), args); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("Run() err = %v, want it to contain %q", err, tc.want)
+			}
+		})
+	}
+}

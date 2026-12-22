@@ -15,6 +15,15 @@ certtool --common-name "SSH CA" --key-type ECDSA-256 --encrypt-to age1... \
 
 An unencrypted key from `ssh-keygen -t ed25519 -f ssh-ca` works too. certtool cannot read a key with a passphrase, because it never asks for one.
 
+The key can also stay on a [YubiKey](yubikey-root-ca.md), where nobody can copy it. Give it a slot of its own, apart from a root CA in `9c`:
+
+```bash
+certtool --yubikey-generate-root --yubikey-slot 83 --common-name "SSH CA" --key-type ECDSA-256 \
+  --validity 87600h --public-certificate ssh-ca.crt
+```
+
+Then use `--yubikey --yubikey-slot 83` in place of `--ssh-ca-key` and `--age-identity-file` below. Every signature needs the PIN from `CERTTOOL_YUBIKEY_PIN` and a touch, and works until the certificate in the slot expires.
+
 ## 2. Sign host keys
 
 Copy the public key of a host, such as `/etc/ssh/ssh_host_ed25519_key.pub`, to the machine with the CA. The private key stays on the host. List every name and address that clients use for the host:
