@@ -112,6 +112,8 @@ certtool --yubikey --ca --common-name "Acme Issuing CA" --organization Acme \
   --public-certificate issuing-ca.crt --private-key issuing-ca.key
 ```
 
+This writes `issuing-ca.key` on the computer with the YubiKey. If the issuing CA runs on another machine, [sign a request from it](#sign-a-request-from-another-machine) instead, so that the key never leaves it.
+
 ### 4. Create leaf certificates from the intermediate
 
 The intermediate's key file signs the leaves. The YubiKey can be unplugged:
@@ -292,6 +294,26 @@ certtool --yubikey --code-sign --common-name "Acme Release Signing" --organizati
 ```
 
 See [Code signing](code-signing.md) for using `release.pfx`.
+
+## Sign a request from another machine
+
+The YubiKey can certify a key it never sees. On the other machine, make the key and a certificate signing request (CSR) for it. This needs no YubiKey:
+
+```bash
+certtool --create-csr issuing-ca.csr --private-key issuing-ca.key \
+  --common-name "Acme Issuing CA" --key-type ECDSA-256
+```
+
+Copy `issuing-ca.csr` to the computer with the YubiKey and sign it. The limits are given here, because only the key is taken from the request:
+
+```bash
+certtool --yubikey --sign-csr issuing-ca.csr --ca --max-path-len 0 \
+  --common-name "Acme Issuing CA" --organization Acme --validity 26280h \
+  --permitted-dns-domains internal.example.com --permitted-ip-ranges 10.0.0.0/8 \
+  --public-certificate issuing-ca.crt
+```
+
+Both commands log the fingerprint of the key. Compare them before you use the certificate: if they differ, the request was replaced on the way. Then copy `issuing-ca.crt` back.
 
 ## Automation
 

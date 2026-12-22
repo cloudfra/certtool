@@ -200,6 +200,7 @@ See [Encrypted private keys](docs/use-cases/encrypted-keys.md).
 | `--parent-public-certificate` |                  | Parent CA public certificate for signing                                                                                                   |
 | `--parent-private-key`        |                  | Parent CA private key for signing (unencrypted PEM: PKCS#1, SEC 1, or PKCS#8)                                                              |
 | `--create-csr`                |                  | Generate `--private-key`, which must not exist yet, and write a signing request for it to this file, for a CA elsewhere to sign            |
+| `--sign-csr`                  |                  | Sign this request with `--yubikey` or `--parent-*`. Only its key is used: names and limits come from the flags; needs `--common-name`      |
 
 #### Code signing flags
 

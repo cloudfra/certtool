@@ -36,6 +36,8 @@ certtool --ca --common-name "Acme Issuing CA" --organization Acme \
   --public-certificate issuing-ca.crt --private-key issuing-ca.key
 ```
 
+If the issuing CA runs on another machine, make its key there instead of copying it: see [Sign a request from another machine](#sign-a-request-from-another-machine).
+
 ## 3. Issue server certificates
 
 ```bash
@@ -107,6 +109,28 @@ Import-Certificate -FilePath root-ca.crt -CertStoreLocation Cert:\LocalMachine\R
 ## Renewing
 
 Rerun the command from step 3 or 4 before the certificate expires. Each run makes a new key. Renew the issuing CA well before its certificates' expiry dates would pass its own, because a certificate is only valid while its issuers are.
+
+## Sign a request from another machine
+
+A private key is safest if it never leaves the machine that uses it. On that machine, make the key and a certificate signing request (CSR) for it:
+
+```bash
+certtool --create-csr api.csr --private-key api.key --key-type ECDSA-256 \
+  --common-name api.internal.example.com --organization Acme
+```
+
+Copy `api.csr` to the machine with the issuing CA and sign it there:
+
+```bash
+certtool --sign-csr api.csr --common-name api.internal.example.com --organization Acme \
+  --hostnames api.internal.example.com,10.0.0.12 --validity 2160h \
+  --parent-public-certificate issuing-ca.crt --parent-private-key issuing-ca.key \
+  --public-certificate api.crt
+```
+
+Both commands log the fingerprint of the key. Compare them before you use `api.crt`: if they differ, the request was replaced on the way. Then copy `api.crt` back.
+
+Only the key comes from the request. The names and limits are the ones you give when signing, so a request cannot get itself a name you did not intend, or become a CA. `--create-csr` never replaces an existing `--private-key`.
 
 ## The whole hierarchy in one command
 

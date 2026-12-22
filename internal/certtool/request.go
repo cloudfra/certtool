@@ -16,6 +16,7 @@ package certtool
 
 import (
 	"context"
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -46,9 +47,18 @@ func firstSet(uses []flagUse) string {
 // validateRequestModes rejects options that a certificate request mode would
 // otherwise ignore.
 func validateRequestModes(args Args) error {
-	if args.CreateCSR == "" {
-		return nil
+	switch {
+	case args.CreateCSR != "" && args.SignCSR != "":
+		return errors.New("--create-csr and --sign-csr are mutually exclusive")
+	case args.CreateCSR != "":
+		return validateCreateCSR(args)
+	case args.SignCSR != "":
+		return validateSignCSR(args)
 	}
+	return nil
+}
+
+func validateCreateCSR(args Args) error {
 	defaults := DefaultArgs()
 	if flag := firstSet([]flagUse{
 		{"--ca", args.CA},
@@ -71,6 +81,29 @@ func validateRequestModes(args Args) error {
 	}
 	if filepath.Clean(args.CreateCSR) == filepath.Clean(args.PrivateKey) {
 		return fmt.Errorf("--create-csr and --private-key are the same file, %s", args.CreateCSR)
+	}
+	return nil
+}
+
+func validateSignCSR(args Args) error {
+	if flag := firstSet([]flagUse{
+		{"--key-type", args.KeyType != ""},
+		{"--private-key", args.PrivateKey != DefaultArgs().PrivateKey},
+		{"--encrypt-to", args.EncryptTo != ""},
+		{"--code-sign", args.CodeSigning},
+		{"--chain", args.Chain != ""},
+		{"--spec", args.Spec != ""},
+		{"--scenario", args.Scenario != ""},
+		{"--export-spec", args.ExportSpec != ""},
+		{"--yubikey-generate-root", args.YubiKeyGenerateRoot},
+	}); flag != "" {
+		return fmt.Errorf("%s does not apply to --sign-csr, which signs one TLS or CA certificate for the key in the request", flag)
+	}
+	if !args.YubiKey && args.ParentPublicCertificate == "" && args.ParentPrivateKey == "" {
+		return errors.New("--sign-csr needs a CA to sign with: --yubikey, or --parent-public-certificate and --parent-private-key")
+	}
+	if args.CommonName == "" {
+		return errors.New("--sign-csr needs --common-name: the name in the request is not used")
 	}
 	return nil
 }
@@ -110,5 +143,41 @@ func runCreateCSR(ctx context.Context, args Args) error {
 		return fmt.Errorf("--private-key: %w", err)
 	}
 	logging.FromContext(ctx).Info("created certificate request; compare the fingerprint when it is signed", "csr", args.CreateCSR, "key", args.PrivateKey, "fingerprint", fingerprint)
+	return nil
+}
+
+func readRequest(path string) (*x509.CertificateRequest, error) {
+	data, err := os.ReadFile(filepath.Clean(path))
+	if err != nil {
+		return nil, fmt.Errorf("--sign-csr: %w", err)
+	}
+	csr, err := certlib.ParseCertificateRequest(data)
+	if err != nil {
+		return nil, fmt.Errorf("--sign-csr %s: %w", path, err)
+	}
+	return csr, nil
+}
+
+// requestedNames describes the names csr asks for. They come from another
+// machine, so they are quoted.
+func requestedNames(csr *x509.CertificateRequest) string {
+	return fmt.Sprintf("subject %q, DNS names %q, IP addresses %v", csr.Subject.String(), csr.DNSNames, csr.IPAddresses)
+}
+
+func runSignCSR(ctx context.Context, args Args, certArgs *certlib.Args, csr *x509.CertificateRequest) error {
+	fingerprint, err := certlib.PublicKeyFingerprint(csr.PublicKey)
+	if err != nil {
+		return err
+	}
+	logging.FromContext(ctx).Info("signing certificate request; the names it asks for are not used, only those from the command line", "csr", args.SignCSR, "fingerprint", fingerprint, "requested", requestedNames(csr))
+
+	cert, err := certlib.SignCertificateRequest(certArgs, csr)
+	if err != nil {
+		return err
+	}
+	if err := certlib.WriteCertificate(cert, args.PublicCertificate); err != nil {
+		return err
+	}
+	logging.FromContext(ctx).Info("signed certificate request", "cn", cert.Subject.CommonName, "ca", cert.IsCA, "expires", cert.NotAfter, "cert", args.PublicCertificate)
 	return nil
 }

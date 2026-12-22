@@ -17,7 +17,11 @@ package certtool
 import (
 	"bytes"
 	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
 	"crypto/x509"
+	"crypto/x509/pkix"
 	"encoding/pem"
 	"log/slog"
 	"os"
@@ -159,5 +163,186 @@ func TestValidateModesCreateCSR(t *testing.T) {
 				t.Errorf("wrote %d files, want none", got)
 			}
 		})
+	}
+}
+
+// newTestCA writes a self-signed CA and returns the paths of its certificate
+// and key.
+func newTestCA(t *testing.T) (certPath, keyPath string) {
+	t.Helper()
+
+	args := testArgs(t)
+	args.CA, args.CommonName, args.KeyType = true, "Acme Root CA", "ECDSA-256"
+	if err := Run(t.Context(), args); err != nil {
+		t.Fatal(err)
+	}
+	return args.PublicCertificate, args.PrivateKey
+}
+
+// signCSRArgs returns the options that sign csr with a new CA.
+func signCSRArgs(t *testing.T, csr string) Args {
+	t.Helper()
+
+	args := testArgs(t)
+	args.PrivateKey, args.PFXOutput = DefaultArgs().PrivateKey, DefaultArgs().PFXOutput
+	args.SignCSR, args.CommonName = csr, "Acme Issuing CA"
+	args.ParentPublicCertificate, args.ParentPrivateKey = newTestCA(t)
+	return args
+}
+
+func mustReadCertificate(t *testing.T, path string) *x509.Certificate {
+	t.Helper()
+
+	block, _ := pem.Decode(mustReadFile(t, path))
+	if block == nil {
+		t.Fatalf("%s is not PEM", path)
+	}
+	cert, err := x509.ParseCertificate(block.Bytes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return cert
+}
+
+func TestRunSignCSR(t *testing.T) {
+	request := createCSRArgs(t)
+	if err := Run(t.Context(), request); err != nil {
+		t.Fatal(err)
+	}
+	args := signCSRArgs(t, request.CreateCSR)
+	args.CA, args.MaxPathLen = true, 0
+	args.PermittedDNSDomains, args.PermittedIPRanges = "example.com", "10.0.0.0/8"
+	if err := Run(t.Context(), args); err != nil {
+		t.Fatalf("Run() err = %v", err)
+	}
+
+	cert, root := mustReadCertificate(t, args.PublicCertificate), mustReadCertificate(t, args.ParentPublicCertificate)
+	if cert.Subject.CommonName != "Acme Issuing CA" || len(cert.DNSNames) != 0 {
+		t.Errorf("CN = %q, DNSNames = %q, want Acme Issuing CA and none", cert.Subject.CommonName, cert.DNSNames)
+	}
+	if !cert.IsCA || cert.MaxPathLen != 0 || !cert.MaxPathLenZero {
+		t.Errorf("IsCA = %v, MaxPathLen = %d, want a CA with a path length of 0", cert.IsCA, cert.MaxPathLen)
+	}
+	if len(cert.PermittedDNSDomains) != 1 || cert.PermittedDNSDomains[0] != "example.com" || len(cert.PermittedIPRanges) != 1 || cert.PermittedIPRanges[0].String() != "10.0.0.0/8" {
+		t.Errorf("permitted names = %q and %v, want example.com and 10.0.0.0/8", cert.PermittedDNSDomains, cert.PermittedIPRanges)
+	}
+	if err := cert.CheckSignatureFrom(root); err != nil {
+		t.Errorf("the certificate is not signed by the CA: %v", err)
+	}
+	if _, _, err := certlib.ReadKeyPair(mustReadFile(t, args.PublicCertificate), mustReadFile(t, request.PrivateKey)); err != nil {
+		t.Errorf("the certificate does not match the key of the request: %v", err)
+	}
+	if got := countFiles(t, args.OutputDir, "*"); got != 1 {
+		t.Errorf("wrote %d files, want only the certificate", got)
+	}
+}
+
+func TestRunSignCSR_LogsRequest(t *testing.T) {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	csrPEM, err := certlib.CreateCertificateRequest(&certlib.Args{CommonName: "evil", Hostnames: []string{"evil.example.com"}}, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fingerprint, err := certlib.PublicKeyFingerprint(key.Public())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, logs := captureLogs(t)
+	if err := Run(ctx, signCSRArgs(t, writeSpec(t, t.TempDir(), "app.csr", string(csrPEM)))); err != nil {
+		t.Fatalf("Run() err = %v", err)
+	}
+	for _, want := range []string{fingerprint, "evil", "evil.example.com"} {
+		if !strings.Contains(logs.String(), want) {
+			t.Errorf("logs = %q, want them to contain %q", logs, want)
+		}
+	}
+}
+
+// A request comes from another machine, so its names must not be able to forge
+// a log line or send escape codes to the terminal.
+func TestRequestedNames_Escaped(t *testing.T) {
+	names := requestedNames(&x509.CertificateRequest{
+		Subject:  pkix.Name{CommonName: "a\nlevel=INFO msg=forged"},
+		DNSNames: []string{"b\x1b[2J.example.com"},
+	})
+	if strings.ContainsAny(names, "\n\x1b") {
+		t.Errorf("requestedNames() = %q, want control characters escaped", names)
+	}
+	for _, want := range []string{`a\nlevel=INFO`, `b\x1b[2J.example.com`} {
+		if !strings.Contains(names, want) {
+			t.Errorf("requestedNames() = %s, want it to contain %s", names, want)
+		}
+	}
+}
+
+func TestValidateModesSignCSR(t *testing.T) {
+	for name, tc := range map[string]struct {
+		set  func(*Args)
+		want []string
+	}{
+		"no issuer": {
+			func(a *Args) { a.ParentPublicCertificate, a.ParentPrivateKey = "", "" },
+			[]string{"--yubikey", "--parent-public-certificate"},
+		},
+		"no common name": {func(a *Args) { a.CommonName = "" }, []string{"--common-name", "the name in the request is not used"}},
+		"create":         {func(a *Args) { a.CreateCSR = "b.csr" }, []string{"--create-csr "}},
+		"key type":       {func(a *Args) { a.KeyType = "ECDSA-256" }, []string{"--key-type "}},
+		"private key":    {func(a *Args) { a.PrivateKey = "b.key" }, []string{"--private-key "}},
+		"encrypt":        {func(a *Args) { a.EncryptTo = "age1a" }, []string{"--encrypt-to "}},
+		"code sign":      {func(a *Args) { a.CodeSigning = true }, []string{"--code-sign "}},
+		"chain":          {func(a *Args) { a.Chain = "1" }, []string{"--chain "}},
+		"spec":           {func(a *Args) { a.Spec = "a.yaml" }, []string{"--spec "}},
+		"scenario":       {func(a *Args) { a.Scenario = "web" }, []string{"--scenario "}},
+		"export":         {func(a *Args) { a.ExportSpec = "a.yaml" }, []string{"--export-spec "}},
+		"generate root":  {func(a *Args) { a.YubiKeyGenerateRoot = true }, []string{"--yubikey-generate-root "}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			args := DefaultArgs()
+			args.SignCSR, args.CommonName = "a.csr", "a"
+			args.ParentPublicCertificate, args.ParentPrivateKey = "ca.crt", "ca.key"
+			tc.set(&args)
+			err := Run(t.Context(), args)
+			if err == nil {
+				t.Fatal("Run() err = nil")
+			}
+			for _, want := range append(tc.want, "--sign-csr") {
+				if !strings.Contains(err.Error(), want) {
+					t.Errorf("Run() err = %v, want it to contain %q", err, want)
+				}
+			}
+		})
+	}
+}
+
+func TestRunSignCSR_BadFile(t *testing.T) {
+	certificate, _ := newTestCA(t)
+	for name, path := range map[string]string{
+		"missing":     filepath.Join(t.TempDir(), "missing.csr"),
+		"certificate": certificate,
+	} {
+		t.Run(name, func(t *testing.T) {
+			args := signCSRArgs(t, path)
+			if err := Run(t.Context(), args); err == nil || !strings.Contains(err.Error(), "--sign-csr") {
+				t.Errorf("Run() err = %v, want it to name --sign-csr", err)
+			}
+			if got := countFiles(t, args.OutputDir, "*"); got != 0 {
+				t.Errorf("wrote %d files, want none", got)
+			}
+		})
+	}
+}
+
+// A bad request must be found before the YubiKey is opened, so it never costs a
+// touch. Serial 1 is not a real YubiKey.
+func TestRunSignCSR_BadFileBeforeYubiKey(t *testing.T) {
+	args := testArgs(t)
+	args.PrivateKey = DefaultArgs().PrivateKey
+	args.YubiKey, args.YubiKeySerial, args.YubiKeyPIN = true, "1", "123456"
+	args.SignCSR, args.CommonName = filepath.Join(args.OutputDir, "missing.csr"), "a"
+	if err := Run(t.Context(), args); err == nil || !strings.Contains(err.Error(), "--sign-csr") {
+		t.Errorf("Run() err = %v, want it to name --sign-csr", err)
 	}
 }
