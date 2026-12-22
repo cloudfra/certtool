@@ -65,13 +65,6 @@ func runScenario(ctx context.Context, args Args) (*Args, error) {
 		return nil, err
 	}
 
-	if args.Token {
-		if err := writeToken(ctx, filepath.Join(args.OutputDir, tokenFile), args.Overwrite); err != nil {
-			return nil, err
-		}
-		args.Token = false
-	}
-
 	// Generate from the spec, which now holds every scenario input.
 	defaults := DefaultArgs()
 	args.Scenario, args.Spec = "", path
@@ -134,6 +127,7 @@ func validateScenario(args Args, scenarios []string) error {
 		{"--output-dir", args.OutputDir != defaults.OutputDir, true},
 		{"--overwrite", args.Overwrite, true},
 		{"--token", args.Token, true},
+		{"--strict-dir", args.StrictDir, true},
 		{"--yubikey-generate-root", args.YubiKeyGenerateRoot, false},
 		{"--yubikey-serial", args.YubiKeySerial != "", true},
 		{"--yubikey-slot", args.YubiKeySlot != defaults.YubiKeySlot, true},

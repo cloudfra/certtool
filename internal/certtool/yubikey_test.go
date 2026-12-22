@@ -19,6 +19,7 @@ import (
 	"strings"
 	"testing"
 
+	"filippo.io/age"
 	certlib "github.com/cloudfra/certtool/pkg/certtool"
 )
 
@@ -113,6 +114,9 @@ func TestValidateModesYubiKeyAllowed(t *testing.T) {
 		"key slot opts": func(a *Args) {
 			a.YubiKey, a.CodeSigning, a.YubiKeyKeySlot, a.YubiKeyTouchPolicy, a.YubiKeyOverwrite = true, true, "82", "cached", true
 		},
+		"key slot with a parent file": func(a *Args) {
+			a.CA, a.YubiKeyKeySlot, a.YubiKeySerial, a.ParentPublicCertificate, a.ParentPrivateKey, a.MaxPathLen = true, "82", "1", "ca.crt", "ca.key", 0
+		},
 		"serial and pin": func(a *Args) {
 			a.YubiKey, a.YubiKeySerial, a.YubiKeyPIN = true, "1234567", "123456"
 		},
@@ -154,6 +158,64 @@ func TestValidateModesYubiKeyKeySlot(t *testing.T) {
 				t.Errorf("Run() err = %v, want it to name --yubikey-key-slot and %s", err, flag)
 			}
 		})
+	}
+}
+
+func TestValidateKeySlot_IssuerAndKind(t *testing.T) {
+	for name, tc := range map[string]struct {
+		set  func(*Args)
+		want string
+	}{
+		"CA from the YubiKey": {set: func(a *Args) { a.YubiKey, a.CA = true, true }},
+		"CA from a file":      {set: func(a *Args) { a.CA, a.ParentPublicCertificate, a.ParentPrivateKey = true, "ca.crt", "ca.key" }},
+		"code signing from a file": {set: func(a *Args) {
+			a.CodeSigning, a.ParentPublicCertificate, a.ParentPrivateKey = true, "ca.crt", "ca.key"
+		}},
+		"no issuer": {set: func(a *Args) { a.CA = true }, want: "needs a CA to certify the key"},
+		"no kind":   {set: func(a *Args) { a.YubiKey = true }, want: "needs --code-sign or --ca"},
+		"CA slot without --yubikey": {set: func(a *Args) {
+			a.CA, a.YubiKeySlot, a.ParentPublicCertificate, a.ParentPrivateKey = true, "83", "ca.crt", "ca.key"
+		}, want: "--yubikey-slot is the slot of the CA"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			args := DefaultArgs()
+			args.YubiKeyKeySlot = "82"
+			tc.set(&args)
+			err := validateKeySlot(args)
+			if (err == nil) != (tc.want == "") || (err != nil && !strings.Contains(err.Error(), tc.want)) {
+				t.Errorf("validateKeySlot() err = %v, want it to contain %q", err, tc.want)
+			}
+		})
+	}
+}
+
+// The parent of a key on the YubiKey can be an encrypted file.
+func TestFileIssuer(t *testing.T) {
+	identity, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv(AgeIdentityEnv, identity.String())
+	args := testArgs(t)
+	args.CA, args.CommonName, args.EncryptTo = true, "Offline Root", identity.Recipient().String()
+	if err := Run(t.Context(), args); err != nil {
+		t.Fatal(err)
+	}
+	args.ParentPublicCertificate, args.ParentPrivateKey = args.PublicCertificate, args.PrivateKey+".age"
+
+	enc, err := keyEncryption(args, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	issuer, err := fileIssuer(args, enc)
+	if err != nil {
+		t.Fatalf("fileIssuer() err = %v", err)
+	}
+	if issuer.Certificate.Subject.CommonName != "Offline Root" {
+		t.Errorf("issuer = %q, want Offline Root", issuer.Certificate.Subject.CommonName)
+	}
+	if _, err := fileIssuer(args, nil); err == nil || !strings.Contains(err.Error(), "--parent-private-key") {
+		t.Errorf("fileIssuer() without the identity err = %v, want it to name --parent-private-key", err)
 	}
 }
 
@@ -240,6 +302,10 @@ func TestYubiKeyMissingPIN(t *testing.T) {
 		{"--yubikey", func(a *Args) { a.YubiKey, a.Chain = true, "1,1" }},
 		{"--yubikey", func(a *Args) {
 			a.YubiKey, a.CodeSigning, a.YubiKeyKeySlot = true, true, "82"
+			a.PrivateKey, a.PFXOutput = DefaultArgs().PrivateKey, DefaultArgs().PFXOutput
+		}},
+		{"--yubikey-key-slot", func(a *Args) {
+			a.CA, a.YubiKeyKeySlot, a.ParentPublicCertificate, a.ParentPrivateKey = true, "82", "ca.crt", "ca.key"
 			a.PrivateKey, a.PFXOutput = DefaultArgs().PrivateKey, DefaultArgs().PFXOutput
 		}},
 		{"--yubikey-generate-root", func(a *Args) { a.YubiKeyGenerateRoot = true }},

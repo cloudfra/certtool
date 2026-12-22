@@ -20,6 +20,7 @@ Install a release build from <https://github.com/cloudfra/certtool/releases/late
 - [Code signing](https://raw.githubusercontent.com/cloudfra/certtool/main/docs/use-cases/code-signing.md)
 - [YubiKey root CA](https://raw.githubusercontent.com/cloudfra/certtool/main/docs/use-cases/yubikey-root-ca.md)
 - [Encrypted private keys](https://raw.githubusercontent.com/cloudfra/certtool/main/docs/use-cases/encrypted-keys.md): `--encrypt-to` age and YubiKey recipients, decrypting with `--age-yubikey`
+- [SSH certificate authority](https://raw.githubusercontent.com/cloudfra/certtool/main/docs/use-cases/ssh-ca.md): OpenSSH host and user certificates with `--ssh-sign-key`
 
 ## Optional
 

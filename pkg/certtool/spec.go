@@ -545,6 +545,11 @@ type SpecOptions struct {
 	// Encryption, when not nil, encrypts the private key and .pfx files
 	// written, and decrypts the encrypted keys of reused certificates.
 	Encryption *KeyEncryption
+	// OnNotPrivate, when not nil, is called when another user could have read
+	// or replaced a private key or .pfx that is reused, or can change the
+	// output directory. An error it returns stops the generation; nil goes on.
+	// The error it gets wraps ErrNotPrivate.
+	OnNotPrivate func(error) error
 }
 
 // GenerateFromSpec generates certificates for all specs and writes them to
@@ -565,9 +570,9 @@ func GenerateFromSpecWithIssuer(specs []CertificateSpec, outputDir string, issue
 // Unless opts.Overwrite is set, a certificate whose certificate and key files
 // already exist is reused, and only the certificates that are missing are
 // generated, signed by their reused or new parents. A reused certificate must
-// still fit the spec and the hierarchy: its key must match it, its common name
-// and CA flag must match the spec, it must not have expired, and it must be
-// signed by its parent. Otherwise the error wraps ErrExistingFiles.
+// still fit the spec and the hierarchy: its key must match it, its common name,
+// CA flag, key type, purpose, and names must match the spec, it must not have
+// expired, and it must be signed by its parent. Otherwise the error wraps ErrExistingFiles.
 func GenerateFromSpecWithOptions(specs []CertificateSpec, outputDir string, opts SpecOptions) ([]GenerationOutput, error) {
 	// Specs built in code skip UnmarshalSpec, so check every filename before
 	// anything is generated or written.
@@ -576,6 +581,9 @@ func GenerateFromSpecWithOptions(specs []CertificateSpec, outputDir string, opts
 	}
 	if err := os.MkdirAll(outputDir, 0o750); err != nil {
 		return nil, fmt.Errorf("cannot create output directory (%s): %w", outputDir, err)
+	}
+	if err := opts.checkOutputDir(outputDir); err != nil {
+		return nil, err
 	}
 
 	filenames := map[string]string{}
@@ -661,6 +669,11 @@ func generateSpec(spec *CertificateSpec, parentKP *KeyPair, issuer *Issuer, outp
 		}
 		reused = kp != nil
 	}
+	if reused {
+		if err := opts.checkReusedPrivateFile(keyPath); err != nil {
+			return nil, err
+		}
+	}
 	if !reused {
 		var err error
 		kp, err = GenerateKeyPair(args)
@@ -699,6 +712,8 @@ func generateSpec(spec *CertificateSpec, parentKP *KeyPair, issuer *Issuer, outp
 			if existing, err = enc.WritePFX(kp, pfxPath); err != nil {
 				return nil, fmt.Errorf("cannot write PFX for %q: %w", spec.CommonName, err)
 			}
+		} else if err := opts.checkReusedPrivateFile(existing); err != nil {
+			return nil, err
 		}
 		output.PFXPath = existing
 	}
@@ -788,6 +803,10 @@ func checkReusedKeyPair(spec *CertificateSpec, args *Args, kp *KeyPair, certPath
 		return nil, problem("does not allow email protection, which the certificates with emailAddresses below it need")
 	}
 
+	if msg := reusedFieldsProblem(cert, args); msg != "" {
+		return nil, problem("%s", msg)
+	}
+
 	var parent *x509.Certificate
 	switch {
 	case args.Issuer != nil:
@@ -827,6 +846,10 @@ func checkReusedKeyPair(spec *CertificateSpec, args *Args, kp *KeyPair, certPath
 	if existingPFX != "" {
 		if kp.PFX, err = enc.ReadPrivateFile(existingPFX); err != nil {
 			return nil, fmt.Errorf("%w: cannot read %s: %v", ErrExistingFiles, existingPFX, err)
+		}
+		// The .pfx may be the only copy of another key, so it is never replaced.
+		if msg := reusedPFXProblem(kp.PFX, cert, signer, args.PFXPassword); msg != "" {
+			return nil, fmt.Errorf("%w: %s %s; delete %s to rebuild it from %s and %s", ErrExistingFiles, existingPFX, msg, existingPFX, certPath, keyPath)
 		}
 		return kp, nil
 	}

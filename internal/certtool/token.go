@@ -17,6 +17,7 @@ package certtool
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -29,19 +30,26 @@ import (
 // tokenFile is where --token writes the bearer token, in --output-dir.
 const tokenFile = "grpc.token"
 
-// writeToken writes a new bearer token to path. It keeps an existing one,
-// because clients may already use it, unless overwrite is set.
-func writeToken(ctx context.Context, path string, overwrite bool) error {
+// writeToken writes a new bearer token to --output-dir. It keeps an existing
+// one, because clients may already use it, unless --overwrite is set.
+func writeToken(ctx context.Context, args Args) error {
+	path := filepath.Join(args.OutputDir, tokenFile)
 	_, err := os.Stat(path)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	if err == nil && !overwrite {
+	if err == nil && !args.Overwrite {
+		access, err := safefile.OtherAccess(path)
+		if err != nil {
+			return err
+		}
+		if who := access.CanRead(); who != "" {
+			if err := reportNotPrivate(ctx, args, fmt.Errorf("%w: the token in %s can be read by %s, who can use it; delete it to get a new one", certlib.ErrNotPrivate, path, who)); err != nil {
+				return err
+			}
+		}
 		logging.FromContext(ctx).Info("reused existing token", "path", path)
 		return nil
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		return err
 	}
 	if err := safefile.WritePrivate(path, []byte(certlib.NewToken()+"\n")); err != nil {
 		return err

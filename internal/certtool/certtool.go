@@ -148,6 +148,8 @@ type Args struct {
 	YubiKeyOverwrite bool
 	// Overwrite is --overwrite.
 	Overwrite bool
+	// StrictDir is --strict-dir.
+	StrictDir bool
 
 	// EncryptTo is --encrypt-to, comma separated.
 	EncryptTo string
@@ -155,6 +157,19 @@ type Args struct {
 	AgeIdentityFile string
 	// AgeYubiKey is --age-yubikey.
 	AgeYubiKey bool
+
+	// SSHSignKey is --ssh-sign-key.
+	SSHSignKey string
+	// SSHCAKey is --ssh-ca-key.
+	SSHCAKey string
+	// SSHHost is --ssh-host.
+	SSHHost bool
+	// SSHPrincipals is --ssh-principals, comma separated.
+	SSHPrincipals string
+	// SSHKeyID is --ssh-key-id.
+	SSHKeyID string
+	// SSHExtensions is --ssh-extensions, comma separated.
+	SSHExtensions string
 
 	// Version is --version.
 	Version bool
@@ -176,6 +191,7 @@ func DefaultArgs() Args {
 		YubiKeySlot:        yubikey.DefaultSlot,
 		YubiKeyTouchPolicy: string(yubikey.DefaultTouchPolicy),
 		MaxPathLen:         -1,
+		SSHExtensions:      "permit-pty",
 	}
 }
 
@@ -193,7 +209,16 @@ func Run(ctx context.Context, args Args) error {
 	if err := validateRequestModes(args); err != nil {
 		return err
 	}
+	if err := validateSSHSign(args); err != nil {
+		return err
+	}
+	if args.SSHSignKey != "" {
+		return runSSHSign(ctx, args)
+	}
 
+	if args.Token && args.Scenario == "" {
+		return errors.New("--token only applies to --scenario grpc")
+	}
 	if args.Scenario != "" {
 		next, err := runScenario(ctx, args)
 		if err != nil || next == nil {
@@ -210,6 +235,9 @@ func Run(ctx context.Context, args Args) error {
 	}
 
 	if err := validateModes(args); err != nil {
+		return err
+	}
+	if err := checkOutputs(args); err != nil {
 		return err
 	}
 
@@ -294,8 +322,8 @@ func validateModes(args Args) error {
 	if args.Overwrite && !hasChain && !hasSpec {
 		return errors.New("--overwrite only applies to --spec and --chain, which otherwise reuse the certificates already in --output-dir")
 	}
-	if args.Token {
-		return errors.New("--token only applies to --scenario grpc")
+	if args.StrictDir && ((!hasChain && !hasSpec) || args.ExportSpec != "") {
+		return errors.New("--strict-dir only applies to --spec, --chain, and --scenario when they generate certificates, because it checks --output-dir and the keys reused from it")
 	}
 	if hasCAConstraints := args.MaxPathLen != defaults.MaxPathLen || args.PermittedDNSDomains != "" || args.PermittedIPRanges != ""; hasCAConstraints {
 		switch {
@@ -316,7 +344,7 @@ func validateModes(args Args) error {
 	if !args.YubiKeyGenerateRoot && args.YubiKeyKeySlot == "" && (args.YubiKeyOverwrite || args.YubiKeyTouchPolicy != defaults.YubiKeyTouchPolicy) {
 		return errors.New("--yubikey-touch-policy and --yubikey-overwrite only apply to --yubikey-generate-root and --yubikey-key-slot")
 	}
-	if !args.YubiKey && !args.YubiKeyGenerateRoot && !args.AgeYubiKey && (args.YubiKeySerial != "" || args.YubiKeySlot != defaults.YubiKeySlot || args.YubiKeyPIN != "" || args.YubiKeyManagementKey != "") {
+	if !args.YubiKey && !args.YubiKeyGenerateRoot && !args.AgeYubiKey && args.YubiKeyKeySlot == "" && (args.YubiKeySerial != "" || args.YubiKeySlot != defaults.YubiKeySlot || args.YubiKeyPIN != "" || args.YubiKeyManagementKey != "") {
 		return errors.New("the --yubikey-* options need --yubikey, --yubikey-generate-root, or --age-yubikey")
 	}
 	if err := validateEncryption(args); err != nil {
@@ -353,6 +381,8 @@ func yubiKeyConfig(ctx context.Context, args Args) (yubikey.Config, error) {
 		switch {
 		case args.YubiKeyGenerateRoot:
 			mode = "--yubikey-generate-root"
+		case args.YubiKeyKeySlot != "" && !args.YubiKey:
+			mode = "--yubikey-key-slot"
 		case args.AgeYubiKey && !args.YubiKey:
 			mode = "--age-yubikey"
 		}
@@ -546,7 +576,14 @@ func writeSpecData(ctx context.Context, data []byte, path string) error {
 }
 
 func generateAndLogResults(ctx context.Context, specs []certlib.CertificateSpec, args Args, issuer *certlib.Issuer, enc *certlib.KeyEncryption) error {
-	results, err := certlib.GenerateFromSpecWithOptions(specs, args.OutputDir, certlib.SpecOptions{Issuer: issuer, Overwrite: args.Overwrite, Encryption: enc})
+	results, err := certlib.GenerateFromSpecWithOptions(specs, args.OutputDir, certlib.SpecOptions{
+		Issuer:     issuer,
+		Overwrite:  args.Overwrite,
+		Encryption: enc,
+		OnNotPrivate: func(err error) error {
+			return reportNotPrivate(ctx, args, err)
+		},
+	})
 	if errors.Is(err, certlib.ErrNoAgeIdentity) {
 		return fmt.Errorf("%w; to decrypt it, pass --age-identity-file or --age-yubikey, or set %s; or pass --overwrite to regenerate every certificate", err, AgeIdentityEnv)
 	}
@@ -577,6 +614,16 @@ func generateAndLogResults(ctx context.Context, specs []certlib.CertificateSpec,
 	return nil
 }
 
+// reportNotPrivate logs that another user can reach a private file, or returns
+// it as an error with --strict-dir.
+func reportNotPrivate(ctx context.Context, args Args, err error) error {
+	if args.StrictDir {
+		return fmt.Errorf("%w (--strict-dir)", err)
+	}
+	logging.FromContext(ctx).Warn("another user may have read or replaced a private key; --strict-dir makes this an error", "problem", err)
+	return nil
+}
+
 func runSpec(ctx context.Context, args Args, issuer *certlib.Issuer, enc *certlib.KeyEncryption) error {
 	specs, err := certlib.ReadSpec(args.Spec)
 	if err != nil {
@@ -602,7 +649,13 @@ func runSpec(ctx context.Context, args Args, issuer *certlib.Issuer, enc *certli
 		}
 		return writeSpecFile(ctx, specs, args.ExportSpec)
 	}
-	return generateAndLogResults(ctx, specs, args, issuer, enc)
+	if err := generateAndLogResults(ctx, specs, args, issuer, enc); err != nil {
+		return err
+	}
+	if args.Token {
+		return writeToken(ctx, args)
+	}
+	return nil
 }
 
 // legacyPFXWarning explains the cost of the Windows 7 .pfx format.
@@ -662,9 +715,8 @@ func certificateArgs(ctx context.Context, args Args, enc *certlib.KeyEncryption)
 	var parent *certlib.KeyPair
 	if args.ParentPublicCertificate != "" {
 		var err error
-		parent, err = enc.ReadKeyPairFromFile(args.ParentPublicCertificate, args.ParentPrivateKey)
-		if err != nil {
-			return nil, fmt.Errorf("--parent-private-key: %w; to decrypt a key encrypted with age, pass --age-identity-file or --age-yubikey, or set %s", err, AgeIdentityEnv)
+		if parent, err = readParent(args, enc); err != nil {
+			return nil, err
 		}
 	}
 
@@ -703,6 +755,15 @@ func certificateArgs(ctx context.Context, args Args, enc *certlib.KeyEncryption)
 		Target:              args.Target,
 		PFXPassword:         pfxPassword(args),
 	}, nil
+}
+
+// readParent reads --parent-public-certificate and --parent-private-key.
+func readParent(args Args, enc *certlib.KeyEncryption) (*certlib.KeyPair, error) {
+	parent, err := enc.ReadKeyPairFromFile(args.ParentPublicCertificate, args.ParentPrivateKey)
+	if err != nil {
+		return nil, fmt.Errorf("--parent-private-key: %w; to decrypt a key encrypted with age, pass --age-identity-file or --age-yubikey, or set %s", err, AgeIdentityEnv)
+	}
+	return parent, nil
 }
 
 func stringToKeyType(keyType string) (string, int, error) {

@@ -84,9 +84,10 @@ func GenerateCertificateRequest(args *Args) (csrPEM, keyPEM []byte, err error) {
 
 // ParseCertificateRequest reads the single PEM certificate signing request in
 // data. The request must be signed by the key it holds, and the key must be one
-// that certtool would generate.
+// that certtool would generate. Files saved by Windows PowerShell, in UTF-16 or UTF-8
+// with a byte order mark, are accepted too.
 func ParseCertificateRequest(data []byte) (*x509.CertificateRequest, error) {
-	block, rest := pem.Decode(data)
+	block, rest := pem.Decode(decodeText(data))
 	if block == nil {
 		return nil, fmt.Errorf("certificate request contains no PEM data")
 	}
