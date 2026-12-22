@@ -53,6 +53,11 @@ func (*Token) GenerateIssued(*certtool.Args, string, TouchPolicy, bool) (*x509.C
 	return nil, errUnsupported
 }
 
+// GenerateIssuedBy always fails because this build does not support YubiKeys.
+func (*Token) GenerateIssuedBy(*certtool.Issuer, *certtool.Args, string, TouchPolicy, bool) (*x509.Certificate, error) {
+	return nil, errUnsupported
+}
+
 // AgeIdentities always fails because this build does not support YubiKeys.
 func (*Token) AgeIdentities() ([]age.Identity, error) { return nil, errUnsupported }
 

@@ -94,6 +94,7 @@ certtool --yubikey --ca --common-name "Acme Issuing CA" --organization Acme \
 - Signing may make the YubiKey blink and wait for a touch; roots made by certtool need one for every signature by default. certtool logs `touch it if it is blinking`; tell the user to touch the key. This is the only time certtool waits.
 - A warning that the YubiKey still uses its factory default PIN or management key means the root CA is not protected; pass it on to the user with the `ykman` commands it names.
 - `--yubikey-serial` picks one YubiKey when several are connected. `--yubikey-slot` picks another slot (`9a`, `9c`, `9d`, `9e`, `82`-`95`).
+- `--yubikey-key-slot 82` with `--ca` or `--code-sign` keeps an issuing CA's or code signing key on the YubiKey too. `--yubikey` or the parent flags name the CA that signs it.
 - `--yubikey-generate-root` refuses a slot that already holds a certificate. Only add `--yubikey-overwrite` when the user has said to destroy the existing key; it cannot be undone.
 
 ## Rules

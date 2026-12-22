@@ -114,6 +114,27 @@ certtool --yubikey --ca --common-name "Acme Issuing CA" --organization Acme \
 
 This writes `issuing-ca.key` on the computer with the YubiKey. If the issuing CA runs on another machine, [sign a request from it](#sign-a-request-from-another-machine) instead, so that the key never leaves it.
 
+#### Keep the intermediate's key on a YubiKey too
+
+`--yubikey-key-slot` generates the intermediate's key on the YubiKey instead of in `issuing-ca.key`, so it cannot be copied either. The root can be on the same YubiKey, in another slot:
+
+```bash
+certtool --yubikey --ca --common-name "Acme Issuing CA" --organization Acme \
+  --key-type ECDSA-256 --validity 26280h --max-path-len 0 \
+  --yubikey-key-slot 82 --public-certificate issuing-ca.crt
+```
+
+Or the root can be a file that you bring out only for this, so the YubiKey holds just the intermediate and the root stays offline:
+
+```bash
+certtool --ca --common-name "Acme Issuing CA" --organization Acme \
+  --key-type ECDSA-256 --validity 26280h --max-path-len 0 \
+  --parent-public-certificate root.crt --parent-private-key root.key \
+  --yubikey-key-slot 82 --public-certificate issuing-ca.crt
+```
+
+If `root.key` is encrypted with age, add `--age-identity-file` or `--age-yubikey`. To sign with the intermediate, pass `--yubikey --yubikey-slot 82` to the commands below instead of the `--parent-*` flags. Every signature then needs the YubiKey, its PIN, and by default a touch.
+
 ### 4. Create leaf certificates from the intermediate
 
 The intermediate's key file signs the leaves. The YubiKey can be unplugged:
