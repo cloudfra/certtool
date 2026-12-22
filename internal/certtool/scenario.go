@@ -126,6 +126,7 @@ func validateScenario(args Args, scenarios []string) error {
 		{"--name-prefix", args.NamePrefix != "", false},
 		{"--output-dir", args.OutputDir != defaults.OutputDir, true},
 		{"--overwrite", args.Overwrite, true},
+		{"--strict-dir", args.StrictDir, true},
 		{"--yubikey-generate-root", args.YubiKeyGenerateRoot, false},
 		{"--yubikey-serial", args.YubiKeySerial != "", true},
 		{"--yubikey-slot", args.YubiKeySlot != defaults.YubiKeySlot, true},
