@@ -118,6 +118,9 @@ type Args struct {
 	// EmailProtection lets a CA sign certificates with EmailAddresses, by
 	// adding email protection to its extended key usages.
 	EmailProtection bool
+	// NoLocalhost leaves out the localhost and 127.0.0.1 names certtool adds to
+	// a TLS leaf certificate, so it is valid only for Hostnames.
+	NoLocalhost bool
 	// Usage limits a TLS leaf certificate to a server or a client. Empty
 	// allows both.
 	Usage Usage
@@ -580,7 +583,10 @@ func newCertificateTemplate(args *Args, pub crypto.PublicKey) (*x509.Certificate
 		}
 	} else if !args.CodeSigning {
 		// Clone so the caller's Hostnames are never appended to in place.
-		hostnames := append(slices.Clone(args.Hostnames), "localhost", "127.0.0.1")
+		hostnames := slices.Clone(args.Hostnames)
+		if !args.NoLocalhost {
+			hostnames = append(hostnames, "localhost", "127.0.0.1")
+		}
 		certTemplate.DNSNames, certTemplate.IPAddresses, err = subjectAltNames(hostnames)
 		if err != nil {
 			return nil, err

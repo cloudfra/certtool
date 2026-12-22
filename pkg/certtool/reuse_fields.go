@@ -49,7 +49,23 @@ func reusedFieldsProblem(cert *x509.Certificate, args *Args) string {
 	if got, want := certificateNames(cert), certificateNames(template); got != want {
 		return fmt.Sprintf("is for %s, but the spec is for %s", got, want)
 	}
+	if args.NoLocalhost && (hasExtra(cert.DNSNames, template.DNSNames, "localhost") || hasExtra(ipNames(cert), ipNames(template), "127.0.0.1")) {
+		return "is also for localhost, but the spec sets noLocalhost"
+	}
 	return ""
+}
+
+// hasExtra reports whether name is in got but not in want.
+func hasExtra(got, want []string, name string) bool {
+	return slices.Contains(got, name) && !slices.Contains(want, name)
+}
+
+func ipNames(cert *x509.Certificate) []string {
+	names := make([]string, len(cert.IPAddresses))
+	for i, ip := range cert.IPAddresses {
+		names[i] = ip.String()
+	}
+	return names
 }
 
 // statedKeyType returns the key type that keyType or the code signing target

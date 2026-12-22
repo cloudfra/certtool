@@ -47,7 +47,7 @@ YubiKey support is in the Windows downloads, and on Linux and macOS only in buil
 ## Recipes
 
 ```bash
-# Local HTTPS. localhost and 127.0.0.1 are always added as SANs.
+# Local HTTPS. localhost and 127.0.0.1 are added as SANs, unless you pass --no-localhost.
 certtool --common-name myapp.localhost --hostnames myapp.localhost,192.168.1.20 \
   --key-type ECDSA-256 --public-certificate dev.crt --private-key dev.key
 

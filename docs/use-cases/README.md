@@ -16,6 +16,6 @@ For whole hierarchies described in YAML, start from a [scenario](../scenarios.md
 
 * The commands assume `certtool` is on your `PATH`. Use `./certtool` or `.\certtool.exe` if it is in the current directory.
 * Multi-line commands use `\` at the end of a line, as in bash and zsh. In PowerShell, end the line with a backtick (`` ` ``) instead, or put the whole command on one line.
-* Every certificate includes `localhost` and `127.0.0.1` as subject alternative names, in addition to `--hostnames`.
+* Every certificate includes `localhost` and `127.0.0.1` as subject alternative names, in addition to `--hostnames`. Leave them out with `--no-localhost`, or `noLocalhost` in a spec.
 * The subject defaults to `C=US, ST=WA, L=Seattle, O=cloudfra, OU=gows`. Set `--organization`, `--organizational-unit`, `--country`, `--province`, and `--locality` to your own values for anything other people will see.
 * Private keys are written with mode `0600`. Keep them out of source control, or encrypt them with `--encrypt-to` ([Encrypted private keys](encrypted-keys.md)).

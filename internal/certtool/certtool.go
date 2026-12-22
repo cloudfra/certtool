@@ -84,6 +84,8 @@ type Args struct {
 	Validity time.Duration
 	// Hostnames is --hostnames, comma separated.
 	Hostnames string
+	// NoLocalhost is --no-localhost.
+	NoLocalhost bool
 	// KeyType is --key-type. Empty selects RSA-2048, or the key type of the
 	// --target profile with --code-sign.
 	KeyType string
@@ -290,6 +292,14 @@ func validateModes(args Args) error {
 	}
 	if args.Overwrite && !hasChain && !hasSpec {
 		return errors.New("--overwrite only applies to --spec and --chain, which otherwise reuse the certificates already in --output-dir")
+	}
+	if args.NoLocalhost {
+		switch {
+		case hasChain || hasSpec:
+			return errors.New("--no-localhost applies to a single certificate; with --chain or --spec, set noLocalhost in the spec instead")
+		case args.CA || args.CodeSigning || args.YubiKeyGenerateRoot:
+			return errors.New("--no-localhost only applies to TLS certificates that are not a CA; CAs and code signing certificates never get localhost")
+		}
 	}
 	if hasCAConstraints := args.MaxPathLen != defaults.MaxPathLen || args.PermittedDNSDomains != "" || args.PermittedIPRanges != ""; hasCAConstraints {
 		switch {
@@ -498,6 +508,7 @@ func argsToSpec(ctx context.Context, args Args) ([]certlib.CertificateSpec, erro
 		Locality:             args.Locality,
 		Province:             args.Province,
 		Hostnames:            hostnames,
+		NoLocalhost:          args.NoLocalhost,
 	}
 	if s.KeyType == "" && !s.CodeSigning {
 		s.KeyType = "RSA-2048"
@@ -688,6 +699,7 @@ func certificateArgs(ctx context.Context, args Args, enc *certlib.KeyEncryption)
 		Province:            args.Province,
 		Validity:            args.Validity,
 		Hostnames:           hostnames,
+		NoLocalhost:         args.NoLocalhost,
 		KeyType:             kt,
 		ParentKeyPair:       parent,
 		CodeSigning:         args.CodeSigning,
