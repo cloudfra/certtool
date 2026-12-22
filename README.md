@@ -176,6 +176,17 @@ Keys that must stay files, such as server keys, can be encrypted to a key on a Y
 
 See [Encrypted private keys](docs/use-cases/encrypted-keys.md).
 
+### SSH certificates
+
+Sign host and user keys with an SSH certificate authority, so that clients and servers trust the CA instead of a list of keys:
+
+```bash
+./certtool --ssh-sign-key id_ed25519.pub --ssh-ca-key ssh-ca.key \
+  --ssh-principals alice --ssh-key-id alice@laptop --validity 24h   # writes id_ed25519-cert.pub
+```
+
+See [SSH certificate authority](docs/use-cases/ssh-ca.md).
+
 ### Flags
 
 #### TLS flags
@@ -245,6 +256,17 @@ See [Encrypted private keys](docs/use-cases/encrypted-keys.md).
 | `--encrypt-to`        |         | Encrypt every private key and `.pfx` to these comma-separated age recipients, written with an `.age` suffix: `age1...`, `age1pq1...`, `age1tag1...`, or `age1yubikey1...` (a key on a YubiKey) |
 | `--age-identity-file` |         | Age identity files that decrypt encrypted keys certtool reads: `--parent-private-key`, and the keys `--spec` and `--chain` reuse. `CERTTOOL_AGE_IDENTITY` can hold identities too              |
 | `--age-yubikey`       | `false` | Decrypt those keys with the age key on the YubiKey. Needs the PIN                                                                                                                              |
+
+#### SSH certificate flags
+
+| Flag               | Default      | Description                                                                                                                                                                                             |
+| ------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--ssh-sign-key`   |              | Sign this OpenSSH public key and write the certificate next to it: `id.pub` gives `id-cert.pub`. Prints the `@cert-authority` or `TrustedUserCAKeys` line. Valid for `--validity`                       |
+| `--ssh-ca-key`     |              | Private key of the SSH CA, in OpenSSH or PEM format. A key encrypted with age needs `--age-identity-file`                                                                                               |
+| `--ssh-host`       | `false`      | Make a host certificate instead of a user certificate                                                                                                                                                   |
+| `--ssh-principals` |              | Names the certificate is valid for: login names, or host names and IP addresses with `--ssh-host`. Required                                                                                             |
+| `--ssh-key-id`     |              | Name of the certificate in the server's log, such as `alice@laptop`. Required                                                                                                                           |
+| `--ssh-extensions` | `permit-pty` | What a user certificate permits: `permit-pty`, `permit-port-forwarding`, `permit-agent-forwarding`, `permit-X11-forwarding`, `permit-user-rc`, `no-touch-required`. Empty permits only running commands |
 
 #### General flags
 

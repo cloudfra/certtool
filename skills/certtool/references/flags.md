@@ -75,6 +75,19 @@
 | `--age-identity-file` |         | Comma-separated age identity files that decrypt an encrypted `--parent-private-key` or the keys `--spec` and `--chain` reuse. `CERTTOOL_AGE_IDENTITY` can hold identities too.         |
 | `--age-yubikey`       | `false` | Decrypt those keys with the YubiKey (slots 82 to 95, 9d). Needs `CERTTOOL_YUBIKEY_PIN`, maybe a touch.                                                                                 |
 
+## SSH certificates
+
+These work only with each other, `--validity`, and `--age-identity-file`.
+
+| Flag               | Default      | Description                                                                                                                                                                                             |
+| ------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--ssh-sign-key`   |              | Sign this OpenSSH public key and write the certificate next to it: `id.pub` gives `id-cert.pub`. Prints the `@cert-authority` or `TrustedUserCAKeys` line. Valid for `--validity`                       |
+| `--ssh-ca-key`     |              | Private key of the SSH CA, in OpenSSH or PEM format. A key encrypted with age needs `--age-identity-file`                                                                                               |
+| `--ssh-host`       | `false`      | Make a host certificate instead of a user certificate                                                                                                                                                   |
+| `--ssh-principals` |              | Names the certificate is valid for: login names, or host names and IP addresses with `--ssh-host`. Required                                                                                             |
+| `--ssh-key-id`     |              | Name of the certificate in the server's log, such as `alice@laptop`. Required                                                                                                                           |
+| `--ssh-extensions` | `permit-pty` | What a user certificate permits: `permit-pty`, `permit-port-forwarding`, `permit-agent-forwarding`, `permit-X11-forwarding`, `permit-user-rc`, `no-touch-required`. Empty permits only running commands |
+
 ## Other
 
 | Flag        | Description                 |
