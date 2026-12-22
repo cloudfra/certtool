@@ -187,8 +187,42 @@ func TestPinnedClientTLS_ResumedSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	changed.ServerName, changed.ClientSessionCache = "studio", cache
-	if _, err := exchange(t, server, changed); err == nil {
-		t.Error("a resumed session was accepted with another pin")
+	// Without this the test would also pass if the server had declined to
+	// resume, which checks the pin of a full handshake instead.
+	check, resumed := changed.VerifyConnection, false
+	changed.VerifyConnection = func(cs tls.ConnectionState) error {
+		resumed = cs.DidResume
+		return check(cs)
+	}
+	if _, err := exchange(t, server, changed); err == nil || !resumed {
+		t.Errorf("connecting with another pin: resumed %t, err = %v; want a resumed session that is refused", resumed, err)
+	}
+}
+
+// One client configuration checks every connection it makes, not only the
+// first.
+func TestPinnedClientTLS_ServerChanges(t *testing.T) {
+	t.Parallel()
+	pinned, pin, err := SelfSignedServer(&Args{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, _, err := SelfSignedServer(&Args{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	client, err := PinnedClientTLS(pin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client.ServerName, client.ClientSessionCache = "studio", tls.NewLRUClientSessionCache(1)
+	for i, tc := range []struct {
+		server  *KeyPair
+		wantErr bool
+	}{{pinned, false}, {other, true}, {pinned, false}, {other, true}} {
+		if _, err := exchange(t, serverTLS(t, tc.server), client); (err != nil) != tc.wantErr {
+			t.Errorf("connection %d err = %v, want an error %t", i, err, tc.wantErr)
+		}
 	}
 }
 
