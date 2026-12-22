@@ -554,8 +554,9 @@ type SpecOptions struct {
 	// written, and decrypts the encrypted keys of reused certificates.
 	Encryption *KeyEncryption
 	// OnNotPrivate, when not nil, is called when another user could have read
-	// or replaced a private key or .pfx that is reused, or can change the
-	// output directory. An error it returns stops the generation; nil goes on.
+	// or replaced a private key or .pfx that is reused, can read one that was
+	// just written, as on Windows when the directory gives them access, or can
+	// change the output directory. An error it returns stops the generation; nil goes on.
 	// The error it gets wraps ErrNotPrivate.
 	OnNotPrivate func(error) error
 }
@@ -677,11 +678,6 @@ func generateSpec(spec *CertificateSpec, parentKP *KeyPair, issuer *Issuer, outp
 		}
 		reused = kp != nil
 	}
-	if reused {
-		if err := opts.checkReusedPrivateFile(keyPath); err != nil {
-			return nil, err
-		}
-	}
 	if !reused {
 		var err error
 		kp, err = GenerateKeyPair(args)
@@ -702,6 +698,9 @@ func generateSpec(spec *CertificateSpec, parentKP *KeyPair, issuer *Issuer, outp
 			return nil, fmt.Errorf("cannot write certificate for %q: %w", spec.CommonName, err)
 		}
 	}
+	if err := opts.checkPrivateFile(keyPath); err != nil {
+		return nil, err
+	}
 
 	output := GenerationOutput{
 		CommonName: spec.CommonName,
@@ -720,7 +719,8 @@ func generateSpec(spec *CertificateSpec, parentKP *KeyPair, issuer *Issuer, outp
 			if existing, err = enc.WritePFX(kp, pfxPath); err != nil {
 				return nil, fmt.Errorf("cannot write PFX for %q: %w", spec.CommonName, err)
 			}
-		} else if err := opts.checkReusedPrivateFile(existing); err != nil {
+		}
+		if err := opts.checkPrivateFile(existing); err != nil {
 			return nil, err
 		}
 		output.PFXPath = existing

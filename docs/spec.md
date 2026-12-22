@@ -355,7 +355,7 @@ A CA found in `--output-dir` is used to sign, so anyone who can put files there 
 
 - can change the output directory;
 - can change a private key or `.pfx` it reuses, or owns it;
-- can read a private key or `.pfx` it reuses, unless it is encrypted with `--encrypt-to`.
+- can read a private key or `.pfx` it reuses or has just written, unless it is encrypted with `--encrypt-to`. New files are private on Linux and macOS, but on Windows they get the permissions of the directory.
 
 It looks at owners and mode bits, or at the access control list on Windows. Administrators, `root`, and a user's own group do not count as other users. Pass `--strict-dir` to stop instead of warning, for example in a script whose log nobody reads.
 

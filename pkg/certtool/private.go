@@ -40,9 +40,9 @@ func (o *SpecOptions) checkOutputDir(dir string) error {
 	return nil
 }
 
-// checkReusedPrivateFile reports a reused private key or .pfx that another
-// user can change, or can read unless it is encrypted.
-func (o *SpecOptions) checkReusedPrivateFile(path string) error {
+// checkPrivateFile reports a private key or .pfx that another user can change,
+// or can read unless it is encrypted.
+func (o *SpecOptions) checkPrivateFile(path string) error {
 	if o.OnNotPrivate == nil {
 		return nil
 	}

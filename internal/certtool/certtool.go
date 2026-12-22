@@ -692,6 +692,7 @@ func generateAndWriteKeyPair(ctx context.Context, args Args, certArgs *certlib.A
 		if err != nil {
 			return err
 		}
+		warnReadable(ctx, enc, path)
 		logEncrypted(ctx, enc, path)
 		return nil
 	}
@@ -700,6 +701,7 @@ func generateAndWriteKeyPair(ctx context.Context, args Args, certArgs *certlib.A
 	if err != nil {
 		return err
 	}
+	warnReadable(ctx, enc, path)
 	logEncrypted(ctx, enc, path)
 	return nil
 }
