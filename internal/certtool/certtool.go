@@ -652,6 +652,7 @@ func generateAndWriteKeyPair(ctx context.Context, args Args, certArgs *certlib.A
 		if profile, err := certlib.GetProfile(certArgs.Target); err == nil && profile.LegacyPFX {
 			logging.FromContext(ctx).Warn(legacyPFXWarning, "pfx", args.PFXOutput)
 		}
+		warnReplacesKey(ctx, enc, args.PFXOutput)
 		path, err := enc.WritePFX(kp, args.PFXOutput)
 		if err != nil {
 			return err
@@ -659,6 +660,7 @@ func generateAndWriteKeyPair(ctx context.Context, args Args, certArgs *certlib.A
 		logEncrypted(ctx, enc, path)
 		return nil
 	}
+	warnReplacesKey(ctx, enc, args.PrivateKey)
 	path, err := enc.WriteKeyPair(kp, args.PublicCertificate, args.PrivateKey)
 	if err != nil {
 		return err

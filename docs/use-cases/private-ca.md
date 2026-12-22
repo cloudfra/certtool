@@ -25,7 +25,7 @@ The constraints limit the damage if a key below the root ever leaks:
 - `--max-path-len 1` allows one level of CAs below the root: the issuing CA, which can only sign leaves.
 - `--permitted-dns-domains` and `--permitted-ip-ranges` are name constraints. Clients reject any certificate in this hierarchy for a name outside `internal.example.com` (and its subdomains) or an address outside `10.0.0.0/8`, even though the root is trusted. certtool refuses to issue such certificates, and leaves out its usual `localhost` and `127.0.0.1` names when they fall outside the constraints.
 
-`root-ca.key` can sign anything within those limits. After step 2, move it somewhere offline. Or keep it on a YubiKey from the start; see [YubiKey root CA](yubikey-root-ca.md).
+`root-ca.key` can sign anything within those limits. After step 2, move it somewhere offline. Running the same command again replaces the key, with only a warning, so do not write another certificate to these files. Or keep it on a YubiKey from the start; see [YubiKey root CA](yubikey-root-ca.md).
 
 ## 2. Create the issuing CA
 

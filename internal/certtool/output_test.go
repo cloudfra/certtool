@@ -15,6 +15,7 @@
 package certtool
 
 import (
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -76,4 +77,41 @@ func TestRunCreateCSR_MissingKeyDir(t *testing.T) {
 		t.Errorf("Run() err = %v, want it to name --private-key", err)
 	}
 	assertNoFiles(t, args.OutputDir)
+}
+
+// A single certificate still replaces the files of the last run, but the loss
+// of a key is no longer silent.
+func TestRunWarnsReplacedKey(t *testing.T) {
+	const warning = "replacing an existing private key"
+	identity, _ := newAgeIdentity(t)
+	for name, tc := range map[string]struct {
+		set func(*Args)
+		key func(Args) string
+	}{
+		"key":           {func(*Args) {}, func(a Args) string { return a.PrivateKey }},
+		"encrypted key": {func(a *Args) { a.EncryptTo = identity.Recipient().String() }, func(a Args) string { return a.PrivateKey + ".age" }},
+		"pfx":           {func(a *Args) { a.CodeSigning, a.PFXPassword = true, "pw" }, func(a Args) string { return a.PFXOutput }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			args := testArgs(t)
+			tc.set(&args)
+			key := tc.key(args)
+			if err := os.WriteFile(key, nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			ctx, logs := captureWarnings(t)
+			if err := Run(ctx, args); err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(logs.String(), warning) {
+				t.Errorf("Run() onto an empty file logged %s", logs)
+			}
+			if err := Run(ctx, args); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(logs.String(), warning) || !strings.Contains(logs.String(), filepath.Base(key)) {
+				t.Errorf("Run() again logged %q, want a warning that names %s", logs, key)
+			}
+		})
+	}
 }
