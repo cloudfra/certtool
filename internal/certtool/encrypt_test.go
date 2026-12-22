@@ -195,3 +195,22 @@ func TestRunEncryptionErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestRunParentKeyPassword(t *testing.T) {
+	keys := filepath.Join("..", "..", "pkg", "certtool", "testdata", "encrypted-keys")
+	args := testArgs(t)
+	args.ParentPublicCertificate, args.ParentPrivateKey = filepath.Join(keys, "ca.crt"), filepath.Join(keys, "scrypt-aes256.pem")
+
+	t.Setenv(PrivateKeyPasswordEnv, "")
+	if err := Run(t.Context(), args); err == nil || !strings.Contains(err.Error(), PrivateKeyPasswordEnv) {
+		t.Errorf("Run() without the password err = %v, want it to name %s", err, PrivateKeyPasswordEnv)
+	}
+	t.Setenv(PrivateKeyPasswordEnv, "not it")
+	if err := Run(t.Context(), args); err == nil || !strings.Contains(err.Error(), "password is wrong") || strings.Contains(err.Error(), "not it") {
+		t.Errorf("Run() with a wrong password err = %v, want one that does not repeat it", err)
+	}
+	t.Setenv(PrivateKeyPasswordEnv, "correct horse")
+	if err := Run(t.Context(), args); err != nil {
+		t.Errorf("Run() err = %v", err)
+	}
+}

@@ -198,7 +198,7 @@ See [Encrypted private keys](docs/use-cases/encrypted-keys.md).
 | `--locality`                  | `Seattle`        | Locality/city (L) field of the X.509 subject                                                                                               |
 | `--province`                  | `WA`             | Province/state (ST) field of the X.509 subject                                                                                             |
 | `--parent-public-certificate` |                  | Parent CA public certificate for signing                                                                                                   |
-| `--parent-private-key`        |                  | Parent CA private key for signing (unencrypted PEM: PKCS#1, SEC 1, or PKCS#8)                                                              |
+| `--parent-private-key`        |                  | Parent CA private key for signing (PEM: PKCS#1, SEC 1, or PKCS#8, [encrypted](docs/use-cases/encrypted-keys.md) or not)                    |
 | `--create-csr`                |                  | Generate `--private-key`, which must not exist yet, and write a signing request for it to this file, for a CA elsewhere to sign            |
 | `--sign-csr`                  |                  | Sign this request with `--yubikey` or `--parent-*`. Only its key is used: names and limits come from the flags; needs `--common-name`      |
 

@@ -57,6 +57,9 @@ type KeyEncryption struct {
 	// Identities decrypt encrypted private keys that are read, such as a
 	// parent CA's key or a key a spec reuses.
 	Identities []age.Identity
+	// PrivateKeyPassword decrypts private keys that are read as PKCS#8
+	// encrypted with a password (ENCRYPTED PRIVATE KEY), as OpenSSL writes them.
+	PrivateKeyPassword string
 }
 
 // Encrypts reports whether e encrypts the files it writes.
@@ -105,14 +108,15 @@ func (e *KeyEncryption) WritePFX(kp *KeyPair, pfxFile string) (string, error) {
 }
 
 // ReadPrivateFile reads a private key or .pfx file, decrypting it with e's
-// identities when it is encrypted with age.
+// identities when it is encrypted with age, and with e's password when it is an
+// encrypted PKCS#8 key.
 func (e *KeyEncryption) ReadPrivateFile(path string) ([]byte, error) {
 	data, err := os.ReadFile(filepath.Clean(path))
 	if err != nil {
 		return nil, err
 	}
 	if !IsAgeEncrypted(data) {
-		return data, nil
+		return e.decryptWithPassword(path, data)
 	}
 	if e == nil || len(e.Identities) == 0 {
 		return nil, fmt.Errorf("%s is encrypted with age, and %w", path, ErrNoAgeIdentity)
@@ -121,12 +125,24 @@ func (e *KeyEncryption) ReadPrivateFile(path string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("cannot decrypt %s: %w", path, err)
 	}
+	return e.decryptWithPassword(path, plain)
+}
+
+func (e *KeyEncryption) decryptWithPassword(path string, data []byte) ([]byte, error) {
+	password := ""
+	if e != nil {
+		password = e.PrivateKeyPassword
+	}
+	plain, err := decryptPrivateKeyPEM(data, password)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
 	return plain, nil
 }
 
 // ReadKeyPairFromFile reads a certificate and its private key like the
-// package function ReadKeyPairFromFile, decrypting the key with e's
-// identities when it is encrypted with age.
+// package function ReadKeyPairFromFile, decrypting the key as
+// ReadPrivateFile does.
 func (e *KeyEncryption) ReadKeyPairFromFile(publicCertificateFile, privateKeyFile string) (*KeyPair, error) {
 	if publicCertificateFile == "" && privateKeyFile == "" {
 		return nil, errors.New("public certificate and private key were not provided")

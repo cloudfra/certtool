@@ -52,6 +52,18 @@ certtool --common-name api.example.com --hostnames api.example.com \
 
 Without an identity, certtool stops and names the encrypted file. `--overwrite` regenerates everything instead, and removes the old form of each key, so a directory never holds both `app.key` and `app.key.age`.
 
+### Keys encrypted with a password
+
+certtool also reads private keys that another tool encrypted with a password, which start with `-----BEGIN ENCRYPTED PRIVATE KEY-----`. Set the password in the `CERTTOOL_PRIVATE_KEY_PASSWORD` environment variable. It works for `--parent-private-key` and for the keys that `--spec` and `--chain` reuse. One password is used for every such key in a run.
+
+```bash
+# CERTTOOL_PRIVATE_KEY_PASSWORD must hold the password of issuing-ca.key
+certtool --common-name api.example.com --hostnames api.example.com \
+  --parent-public-certificate issuing-ca.crt --parent-private-key issuing-ca.key
+```
+
+AES in CBC mode with PBKDF2 or scrypt is supported, which is what `openssl pkcs8 -topk8` and `openssl genpkey -aes256` write. certtool does not write this format: the keys it writes are plain, or encrypted with age by `--encrypt-to`.
+
 ## 4. Deploy a key
 
 Decrypt the key on the machine that uses it, with the age CLI and the plugin, or with the backup identity:
