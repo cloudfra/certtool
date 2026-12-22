@@ -145,6 +145,8 @@ type Args struct {
 	YubiKeyOverwrite bool
 	// Overwrite is --overwrite.
 	Overwrite bool
+	// StrictDir is --strict-dir.
+	StrictDir bool
 
 	// EncryptTo is --encrypt-to, comma separated.
 	EncryptTo string
@@ -290,6 +292,9 @@ func validateModes(args Args) error {
 	}
 	if args.Overwrite && !hasChain && !hasSpec {
 		return errors.New("--overwrite only applies to --spec and --chain, which otherwise reuse the certificates already in --output-dir")
+	}
+	if args.StrictDir && ((!hasChain && !hasSpec) || args.ExportSpec != "") {
+		return errors.New("--strict-dir only applies to --spec, --chain, and --scenario when they generate certificates, because it checks --output-dir and the keys reused from it")
 	}
 	if hasCAConstraints := args.MaxPathLen != defaults.MaxPathLen || args.PermittedDNSDomains != "" || args.PermittedIPRanges != ""; hasCAConstraints {
 		switch {
@@ -540,7 +545,18 @@ func writeSpecData(ctx context.Context, data []byte, path string) error {
 }
 
 func generateAndLogResults(ctx context.Context, specs []certlib.CertificateSpec, args Args, issuer *certlib.Issuer, enc *certlib.KeyEncryption) error {
-	results, err := certlib.GenerateFromSpecWithOptions(specs, args.OutputDir, certlib.SpecOptions{Issuer: issuer, Overwrite: args.Overwrite, Encryption: enc})
+	results, err := certlib.GenerateFromSpecWithOptions(specs, args.OutputDir, certlib.SpecOptions{
+		Issuer:     issuer,
+		Overwrite:  args.Overwrite,
+		Encryption: enc,
+		OnNotPrivate: func(err error) error {
+			if args.StrictDir {
+				return fmt.Errorf("%w (--strict-dir)", err)
+			}
+			logging.FromContext(ctx).Warn("another user may have read or replaced a private key; --strict-dir makes this an error", "problem", err)
+			return nil
+		},
+	})
 	if errors.Is(err, certlib.ErrNoAgeIdentity) {
 		return fmt.Errorf("%w; to decrypt it, pass --age-identity-file or --age-yubikey, or set %s; or pass --overwrite to regenerate every certificate", err, AgeIdentityEnv)
 	}
