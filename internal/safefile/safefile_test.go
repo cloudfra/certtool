@@ -187,3 +187,25 @@ func assertOnlyFile(t *testing.T, path string) {
 		t.Errorf("directory holds %v, want only %s", names, filepath.Base(path))
 	}
 }
+
+func TestCheckWritable(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "app.crt")
+	if err := os.WriteFile(path, []byte("old"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckWritable(path); err != nil {
+		t.Errorf("CheckWritable() err = %v", err)
+	}
+	assertFile(t, path, "old", 0o600)
+	assertOnlyFile(t, path)
+
+	for name, path := range map[string]string{
+		"missing folder": filepath.Join(dir, "missing", "app.crt"),
+		"a folder":       dir,
+	} {
+		if err := CheckWritable(path); err == nil {
+			t.Errorf("CheckWritable() of %s succeeded, want an error", name)
+		}
+	}
+}

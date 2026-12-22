@@ -209,6 +209,9 @@ func Run(ctx context.Context, args Args) error {
 	if err := validateModes(args); err != nil {
 		return err
 	}
+	if err := checkOutputs(args); err != nil {
+		return err
+	}
 
 	if args.CreateCSR != "" {
 		return runCreateCSR(ctx, args)

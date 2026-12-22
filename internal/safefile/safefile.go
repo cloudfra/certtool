@@ -48,20 +48,39 @@ func WritePublic(path string, data []byte) error {
 	return write(path, data, publicMode)
 }
 
-func write(path string, data []byte, perm os.FileMode) error {
+// CheckWritable returns an error if WritePrivate and WritePublic could not
+// write path. It leaves path as it is.
+func CheckWritable(path string) error {
+	tmp, err := createTemp(path)
+	if err != nil {
+		return err
+	}
+	return errors.Join(tmp.Close(), removeTemp(tmp.Name()))
+}
+
+// createTemp opens a new temporary file next to path.
+func createTemp(path string) (*os.File, error) {
 	dir, base := filepath.Split(path)
 	if dir == "" {
 		dir = "."
 	}
 	if info, err := os.Lstat(path); err == nil && info.IsDir() {
-		return fmt.Errorf("cannot write %s: it is a directory", path)
+		return nil, fmt.Errorf("cannot write %s: it is a directory", path)
 	}
 
 	// CreateTemp opens the file with O_EXCL and mode 0600, so no other user can
 	// read it while it is being written.
 	tmp, err := os.CreateTemp(dir, "."+base+".tmp-*")
 	if err != nil {
-		return fmt.Errorf("cannot create a temporary file for %s: %w", path, err)
+		return nil, fmt.Errorf("cannot create a temporary file for %s: %w", path, err)
+	}
+	return tmp, nil
+}
+
+func write(path string, data []byte, perm os.FileMode) error {
+	tmp, err := createTemp(path)
+	if err != nil {
+		return err
 	}
 	if err := fill(tmp, data, perm); err != nil {
 		return errors.Join(fmt.Errorf("cannot write %s: %w", path, err), removeTemp(tmp.Name()))
