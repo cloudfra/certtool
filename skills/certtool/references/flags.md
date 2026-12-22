@@ -17,6 +17,7 @@
 | `--hostnames`                 |                                                               | DNS names and IP addresses added as SANs. `localhost` and `127.0.0.1` are always added in TLS mode. Ports are removed; a wildcard must be the leftmost label of a name with two more labels (`*.example.com`). |
 | `--parent-public-certificate` |                                                               | Issuer certificate. Requires `--parent-private-key`.                                                                                                                                                           |
 | `--parent-private-key`        |                                                               | Issuer private key, as unencrypted PEM (PKCS#1, SEC 1, or PKCS#8). Requires `--parent-public-certificate`.                                                                                                     |
+| `--create-csr`                |                                                               | Request file (PEM) to write for a new key, for a CA elsewhere to sign. `--private-key` must not exist yet. Uses the subject, `--hostnames`, `--key-type`; the CA decides the rest, such as `--ca`.             |
 
 ## Subject
 

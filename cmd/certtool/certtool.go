@@ -66,6 +66,8 @@ func parseFlags(fs *flag.FlagSet, arguments []string) (certtool.Args, error) {
 	fs.StringVar(&args.ParentPublicCertificate, "parent-public-certificate", args.ParentPublicCertificate, "(optional) Parent public certificate. If set, the output certificate will trust the parent. Requires --parent-private-key.")
 	fs.StringVar(&args.ParentPrivateKey, "parent-private-key", args.ParentPrivateKey, "(optional) Private key of --parent-public-certificate, used to sign the output certificate.")
 
+	fs.StringVar(&args.CreateCSR, "create-csr", args.CreateCSR, "Generate a private key and write a certificate signing request for it to this file, for a CA elsewhere to sign. The key goes to --private-key, which must not exist yet. Uses the subject, --hostnames, and --key-type flags. The CA decides what the certificate says, so flags such as --ca are given when signing.")
+
 	fs.BoolVar(&args.CodeSigning, "code-sign", args.CodeSigning, "Generates a code signing certificate for binary signing instead of a TLS certificate.")
 	fs.StringVar(&args.Target, "target", args.Target, "Platform profile for --code-sign. Values: windows7 (win7/windows8/win8), windows10 (win10), windows11 (win11), linux, android (RSA-4096 app signing keystore). Default: windows10.")
 	fs.StringVar(&args.PFXOutput, "pfx-output", args.PFXOutput, "Output path for the PKCS#12 (.pfx) file. Used with --code-sign for the Windows and Android targets.")

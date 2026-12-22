@@ -199,6 +199,7 @@ See [Encrypted private keys](docs/use-cases/encrypted-keys.md).
 | `--province`                  | `WA`             | Province/state (ST) field of the X.509 subject                                                                                             |
 | `--parent-public-certificate` |                  | Parent CA public certificate for signing                                                                                                   |
 | `--parent-private-key`        |                  | Parent CA private key for signing (unencrypted PEM: PKCS#1, SEC 1, or PKCS#8)                                                              |
+| `--create-csr`                |                  | Generate `--private-key`, which must not exist yet, and write a signing request for it to this file, for a CA elsewhere to sign            |
 
 #### Code signing flags
 
