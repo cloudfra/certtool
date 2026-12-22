@@ -232,10 +232,11 @@ See [Encrypted private keys](docs/use-cases/encrypted-keys.md).
 | `--yubikey-generate-root`  | `false`  | Generate a root CA key on a YubiKey, store its self-signed certificate there, and write it to `--public-certificate`. Supports `ECDSA-256`, `ECDSA-384`, `RSA-2048`, and `RSA-4096` (firmware 5.7+) |
 | `--yubikey-serial`         |          | Serial number of the YubiKey to use. Required only when more than one is connected                                                                                                                  |
 | `--yubikey-slot`           | `9c`     | PIV slot holding the root CA: `9a`, `9c`, `9d`, `9e`, or `82` through `95`                                                                                                                          |
+| `--yubikey-key-slot`       |          | With `--yubikey --code-sign`: generate the key in this slot of the same YubiKey, such as `82`, instead of in a file; the CA in `--yubikey-slot` signs its certificate                               |
 | `--yubikey-pin`            |          | YubiKey PIN, required by `--yubikey` and `--yubikey-generate-root` (defaults to `CERTTOOL_YUBIKEY_PIN`; certtool never prompts)                                                                     |
-| `--yubikey-management-key` |          | Management key in hex for `--yubikey-generate-root` (defaults to `CERTTOOL_YUBIKEY_MANAGEMENT_KEY`, otherwise the PIN-protected or factory default key)                                             |
-| `--yubikey-touch-policy`   | `always` | Touch requirement for a key made by `--yubikey-generate-root`: `always` (every signature), `cached` (one touch per 15 seconds), or `never`                                                          |
-| `--yubikey-overwrite`      | `false`  | Allow `--yubikey-generate-root` to replace a slot that already holds a certificate. The old key is destroyed                                                                                        |
+| `--yubikey-management-key` |          | Management key in hex for `--yubikey-generate-root` and `--yubikey-key-slot` (defaults to `CERTTOOL_YUBIKEY_MANAGEMENT_KEY`, otherwise the PIN-protected or factory default key)                    |
+| `--yubikey-touch-policy`   | `always` | Touch requirement for a key made by `--yubikey-generate-root` or `--yubikey-key-slot`: `always` (every signature), `cached` (one touch per 15 seconds), or `never`                                  |
+| `--yubikey-overwrite`      | `false`  | Allow `--yubikey-generate-root` or `--yubikey-key-slot` to replace a slot that is already in use. The old key is destroyed                                                                          |
 
 #### Encryption flags
 

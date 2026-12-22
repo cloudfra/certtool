@@ -61,10 +61,11 @@
 | `--yubikey-generate-root`  | `false`                            | Generate a root CA key on the YubiKey and store its self-signed certificate there. Key types: `ECDSA-256`, `ECDSA-384`, `RSA-2048`, `RSA-4096` (firmware 5.7+). |
 | `--yubikey-serial`         |                                    | Which YubiKey to use when more than one is connected.                                                                                                           |
 | `--yubikey-slot`           | `9c`                               | PIV slot: `9a`, `9c`, `9d`, `9e`, or `82` through `95`.                                                                                                         |
+| `--yubikey-key-slot`       |                                    | With `--yubikey --code-sign`: make the key in this slot, such as `82`, certified by the CA in `--yubikey-slot`. Writes only `--public-certificate`.             |
 | `--yubikey-pin`            | `$CERTTOOL_YUBIKEY_PIN`            | Required by both YubiKey modes. Prefer the environment variable.                                                                                                |
-| `--yubikey-management-key` | `$CERTTOOL_YUBIKEY_MANAGEMENT_KEY` | Hex management key for `--yubikey-generate-root`. Without one, the PIN-protected or factory default key is used.                                                |
+| `--yubikey-management-key` | `$CERTTOOL_YUBIKEY_MANAGEMENT_KEY` | Hex management key to generate a key on the YubiKey. Without one, the PIN-protected or factory default key is used.                                             |
 | `--yubikey-touch-policy`   | `always`                           | Touch rule for a generated key: `always` (every signature), `cached` (one touch per 15 seconds), or `never`.                                                    |
-| `--yubikey-overwrite`      | `false`                            | Let `--yubikey-generate-root` replace a slot that holds a certificate. Destroys the old key.                                                                    |
+| `--yubikey-overwrite`      | `false`                            | Let `--yubikey-generate-root` or `--yubikey-key-slot` replace a slot that is in use. Destroys the old key.                                                      |
 
 ## Encrypted keys
 
