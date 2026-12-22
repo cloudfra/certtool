@@ -118,6 +118,34 @@ type Args struct {
 	// EmailProtection lets a CA sign certificates with EmailAddresses, by
 	// adding email protection to its extended key usages.
 	EmailProtection bool
+	// Usage limits a TLS leaf certificate to a server or a client. Empty
+	// allows both.
+	Usage Usage
+}
+
+// Usage is what a TLS leaf certificate may be used for.
+type Usage string
+
+const (
+	// UsageServer allows only TLS server authentication.
+	UsageServer Usage = "server"
+	// UsageClient allows only TLS client authentication.
+	UsageClient Usage = "client"
+)
+
+// checkUsage returns an error if Usage is unknown or would have no effect.
+func (args *Args) checkUsage() error {
+	switch args.Usage {
+	case "":
+		return nil
+	case UsageServer, UsageClient:
+	default:
+		return fmt.Errorf("unknown usage %q: use %s or %s", args.Usage, UsageServer, UsageClient)
+	}
+	if args.CA || args.CodeSigning || len(args.EmailAddresses) > 0 {
+		return fmt.Errorf("usage applies only to TLS leaf certificates, not to a CA, code signing, or email certificate")
+	}
+	return nil
 }
 
 // PKCS#12 formats of a TLS certificate's .pfx.
@@ -460,6 +488,10 @@ func createCertificateAndPrivateKeyPEM(args *Args) (*KeyPair, error) {
 // newCertificateTemplate builds the certificate template described by args for
 // a certificate that certifies pub.
 func newCertificateTemplate(args *Args, pub crypto.PublicKey) (*x509.Certificate, error) {
+	if err := args.checkUsage(); err != nil {
+		return nil, err
+	}
+
 	startTimestamp := time.Now()
 	expirationTimestamp := startTimestamp.Add(args.Validity)
 	serialNumberLimit := new(big.Int).Lsh(big.NewInt(1), 128)
@@ -487,6 +519,10 @@ func newCertificateTemplate(args *Args, pub crypto.PublicKey) (*x509.Certificate
 			extKeyUsage = append(extKeyUsage, x509.ExtKeyUsageEmailProtection)
 		case !args.CA && len(args.EmailAddresses) > 0:
 			extKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageEmailProtection, x509.ExtKeyUsageClientAuth}
+		case args.Usage == UsageServer:
+			extKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}
+		case args.Usage == UsageClient:
+			extKeyUsage = []x509.ExtKeyUsage{x509.ExtKeyUsageClientAuth}
 		}
 	}
 
