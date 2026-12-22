@@ -18,6 +18,7 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/pem"
+	"errors"
 	"io"
 	"net"
 	"strings"
@@ -52,15 +53,13 @@ func exchange(t *testing.T, server, client *tls.Config) (resumed bool, err error
 	dialer := &tls.Dialer{NetDialer: &net.Dialer{Timeout: 10 * time.Second}, Config: client}
 	conn, err := dialer.DialContext(t.Context(), "tcp", listener.Addr().String())
 	if err != nil {
-		_ = <-served
-		return false, err
+		return false, errors.Join(err, <-served)
 	}
 	defer conn.Close() //nolint:errcheck // The test is over.
 	// Reading to the end receives the session ticket and a rejected client
 	// certificate's alert.
 	if _, err := io.ReadAll(conn); err != nil {
-		_ = <-served
-		return false, err
+		return false, errors.Join(err, <-served)
 	}
 	tlsConn, ok := conn.(*tls.Conn)
 	if !ok {
