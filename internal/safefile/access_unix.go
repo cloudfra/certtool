@@ -42,7 +42,7 @@ func OtherAccess(path string) (Access, error) {
 func modeAccess(mode fs.FileMode, uid, gid, euid int) Access {
 	const (
 		groupRead, groupWrite = 0o040, 0o020
-		otherRead, otherWrite = 0o004, 0o002
+		worldRead, worldWrite = 0o004, 0o002
 	)
 	var a Access
 	if uid != euid && uid != 0 {
@@ -57,10 +57,10 @@ func modeAccess(mode fs.FileMode, uid, gid, euid int) Access {
 	if sharedGroup && mode&groupWrite != 0 && !sticky {
 		a.Writers = append(a.Writers, groupName(gid))
 	}
-	if mode&otherRead != 0 {
+	if mode&worldRead != 0 {
 		a.Readers = append(a.Readers, "every user")
 	}
-	if mode&otherWrite != 0 && !sticky {
+	if mode&worldWrite != 0 && !sticky {
 		a.Writers = append(a.Writers, "every user")
 	}
 	return a

@@ -40,7 +40,7 @@ func setDACL(t *testing.T, path, sddl string) {
 	}
 }
 
-// Entries for Everyone (WD) and Users (BU) are reported; those for
+// Entries for Everyone (WD) and Authenticated Users (AU) are reported; those for
 // administrators, the system, the owner, and children only are not.
 func TestOtherAccess(t *testing.T) {
 	const full = "(A;;FA;;;OW)(A;;FA;;;BA)(A;;FA;;;SY)"
@@ -51,7 +51,7 @@ func TestOtherAccess(t *testing.T) {
 		reads, edits bool
 	}{
 		{name: "private", dacl: full},
-		{name: "readable", dacl: full + "(A;;FR;;;BU)", reads: true},
+		{name: "readable", dacl: full + "(A;;FR;;;AU)", reads: true},
 		{name: "writable", dacl: full + "(A;;FA;;;WD)", reads: true, edits: true},
 		{name: "can take ownership", dacl: full + "(A;;WO;;;WD)", edits: true},
 		{name: "private directory", dir: true, dacl: full + "(A;OICIIO;FA;;;WD)"},
