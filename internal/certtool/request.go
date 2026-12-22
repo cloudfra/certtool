@@ -17,6 +17,7 @@ package certtool
 import (
 	"context"
 	"crypto/x509"
+	"encoding/asn1"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -158,10 +159,31 @@ func readRequest(path string) (*x509.CertificateRequest, error) {
 	return csr, nil
 }
 
-// requestedNames describes the names csr asks for. They come from another
-// machine, so they are quoted.
+// requestedNames describes the names csr asks for and whether it asks to be a
+// CA. They come from another machine, so they are quoted.
 func requestedNames(csr *x509.CertificateRequest) string {
-	return fmt.Sprintf("subject %q, DNS names %q, IP addresses %v", csr.Subject.String(), csr.DNSNames, csr.IPAddresses)
+	uris := make([]string, 0, len(csr.URIs))
+	for _, uri := range csr.URIs {
+		uris = append(uris, uri.String())
+	}
+	return fmt.Sprintf("subject %q, DNS names %q, IP addresses %v, emails %q, URIs %q, CA %t", csr.Subject.String(), csr.DNSNames, csr.IPAddresses, csr.EmailAddresses, uris, requestsCA(csr))
+}
+
+// requestsCA reports whether csr has a basic constraints extension that asks
+// for a CA certificate.
+func requestsCA(csr *x509.CertificateRequest) bool {
+	for _, extension := range csr.Extensions {
+		if !extension.Id.Equal(asn1.ObjectIdentifier{2, 5, 29, 19}) {
+			continue
+		}
+		var constraints struct {
+			IsCA       bool `asn1:"optional"`
+			MaxPathLen int  `asn1:"optional"`
+		}
+		_, err := asn1.Unmarshal(extension.Value, &constraints)
+		return err == nil && constraints.IsCA
+	}
+	return false
 }
 
 func runSignCSR(ctx context.Context, args Args, certArgs *certlib.Args, csr *x509.CertificateRequest) error {
