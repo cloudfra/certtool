@@ -26,11 +26,13 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/pem"
 	"io"
 	"strings"
 	"testing"
+	"unicode/utf16"
 )
 
 // tokenKey is a signer whose private key cannot be read, like one on a
@@ -100,13 +102,28 @@ func TestCreateCertificateRequest_Signer(t *testing.T) {
 	}
 }
 
+// encodeUTF16 returns text the way PowerShell's > writes it, in UTF-16 with a
+// byte order mark and CRLF line ends.
+func encodeUTF16(t *testing.T, text []byte, order binary.AppendByteOrder) []byte {
+	t.Helper()
+
+	data := order.AppendUint16(nil, 0xFEFF)
+	for _, unit := range utf16.Encode([]rune(strings.ReplaceAll(string(text), "\n", "\r\n"))) {
+		data = order.AppendUint16(data, unit)
+	}
+	return data
+}
+
 func TestParseCertificateRequest(t *testing.T) {
 	request := encodeRequest(t, &x509.CertificateRequest{}, newTestKey(t))
 	for name, data := range map[string][]byte{
 		"as written":     request,
 		"CRLF":           bytes.ReplaceAll(request, []byte("\n"), []byte("\r\n")),
 		"certreq header": bytes.ReplaceAll(request, []byte("CERTIFICATE REQUEST"), []byte("NEW CERTIFICATE REQUEST")),
-		"blank lines":    append(request, "\r\n\r\n"...),
+		"blank lines":    append(bytes.Clone(request), "\r\n\r\n"...),
+		"UTF-8 BOM":      append([]byte("\xef\xbb\xbf"), request...),
+		"UTF-16LE":       encodeUTF16(t, request, binary.LittleEndian),
+		"UTF-16BE":       encodeUTF16(t, request, binary.BigEndian),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := ParseCertificateRequest(data); err != nil {
@@ -143,6 +160,7 @@ func TestParseCertificateRequest_Errors(t *testing.T) {
 		want []string
 	}{
 		{"no PEM", []byte("hello"), []string{"no PEM data"}},
+		{"no PEM in UTF-16", encodeUTF16(t, []byte("hello"), binary.LittleEndian), []string{"no PEM data"}},
 		{"certificate", EncodeCertificatePEM(newTestIssuer(t).Certificate), []string{"not a certificate request"}},
 		{"two requests", append(bytes.Clone(request), request...), []string{"more than one"}},
 		{"bad signature", pem.EncodeToMemory(block), []string{"signature"}},

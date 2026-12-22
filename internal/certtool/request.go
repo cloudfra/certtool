@@ -63,9 +63,14 @@ func validateCreateCSR(args Args) error {
 	defaults := DefaultArgs()
 	if flag := firstSet([]flagUse{
 		{"--ca", args.CA},
+		{"--max-path-len", args.MaxPathLen != defaults.MaxPathLen},
+		{"--permitted-dns-domains", args.PermittedDNSDomains != ""},
+		{"--permitted-ip-ranges", args.PermittedIPRanges != ""},
 		{"--validity", args.Validity != defaults.Validity},
 		{"--public-certificate", args.PublicCertificate != defaults.PublicCertificate},
 		{"--code-sign", args.CodeSigning},
+		{"--pfx-output", args.PFXOutput != defaults.PFXOutput},
+		{"--pfx-password", args.PFXPassword != ""},
 		{"--chain", args.Chain != ""},
 		{"--spec", args.Spec != ""},
 		{"--scenario", args.Scenario != ""},
@@ -87,11 +92,14 @@ func validateCreateCSR(args Args) error {
 }
 
 func validateSignCSR(args Args) error {
+	defaults := DefaultArgs()
 	if flag := firstSet([]flagUse{
 		{"--key-type", args.KeyType != ""},
-		{"--private-key", args.PrivateKey != DefaultArgs().PrivateKey},
+		{"--private-key", args.PrivateKey != defaults.PrivateKey},
 		{"--encrypt-to", args.EncryptTo != ""},
 		{"--code-sign", args.CodeSigning},
+		{"--pfx-output", args.PFXOutput != defaults.PFXOutput},
+		{"--pfx-password", args.PFXPassword != ""},
 		{"--chain", args.Chain != ""},
 		{"--spec", args.Spec != ""},
 		{"--scenario", args.Scenario != ""},
@@ -139,6 +147,11 @@ func runCreateCSR(ctx context.Context, args Args) error {
 	// blocks the next run.
 	if err := safefile.WritePublic(args.CreateCSR, csrPEM); err != nil {
 		return fmt.Errorf("--create-csr: %w", err)
+	}
+	// The key did not exist before, so if it does now, its path is another
+	// spelling of the request's, which only the file system can tell.
+	if _, err := os.Lstat(args.PrivateKey); err == nil {
+		return errors.Join(fmt.Errorf("--create-csr %s and --private-key %s are the same file", args.CreateCSR, args.PrivateKey), os.Remove(args.CreateCSR))
 	}
 	if err := safefile.WritePrivate(args.PrivateKey, keyPEM); err != nil {
 		return fmt.Errorf("--private-key: %w", err)
