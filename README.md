@@ -74,6 +74,7 @@ Running the same `--scenario` command again is safe in automation: it reuses the
 * Always includes `localhost` and `127.0.0.1` as SANs (TLS mode).
 * Configure X.509 subject fields: Country, Organization, Locality, Province, and more.
 * Available as a Go library (`github.com/cloudfra/certtool/pkg/certtool`) for programmatic certificate generation.
+* The library also builds the TLS configurations for a service whose clients pin its certificate, or that uses mutual TLS: `SelfSignedServer`, `PinnedClientTLS`, `MutualServerTLS`, and `MutualClientTLS`.
 * Prebuilt binaries for all major operating systems and architectures.
 
 ## Usage
