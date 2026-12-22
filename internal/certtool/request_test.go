@@ -138,6 +138,23 @@ func TestRunCreateCSR_SamePath(t *testing.T) {
 	}
 }
 
+// Only the file system knows that two spellings name one file, here through a
+// link to its folder. The key must not replace the request.
+func TestRunCreateCSR_SameFileOtherSpelling(t *testing.T) {
+	args := createCSRArgs(t)
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(args.OutputDir, link); err != nil {
+		t.Skipf("cannot make a symbolic link: %v", err)
+	}
+	args.PrivateKey = filepath.Join(link, filepath.Base(args.CreateCSR))
+	if err := Run(t.Context(), args); err == nil || !strings.Contains(err.Error(), "same file") {
+		t.Errorf("Run() err = %v, want an error about the same file", err)
+	}
+	if got := countFiles(t, args.OutputDir, "*"); got != 0 {
+		t.Errorf("wrote %d files, want none", got)
+	}
+}
+
 func TestValidateModesCreateCSR(t *testing.T) {
 	for flag, set := range map[string]func(*Args){
 		"--ca":                        func(a *Args) { a.CA = true },
@@ -153,6 +170,11 @@ func TestValidateModesCreateCSR(t *testing.T) {
 		"--encrypt-to":                func(a *Args) { a.EncryptTo = "age1a" },
 		"--public-certificate":        func(a *Args) { a.PublicCertificate = "other.crt" },
 		"--validity":                  func(a *Args) { a.Validity = 1 },
+		"--max-path-len":              func(a *Args) { a.MaxPathLen = 0 },
+		"--permitted-dns-domains":     func(a *Args) { a.PermittedDNSDomains = "example.com" },
+		"--permitted-ip-ranges":       func(a *Args) { a.PermittedIPRanges = "192.0.2.0/24" },
+		"--pfx-output":                func(a *Args) { a.PFXOutput = "app.pfx" },
+		"--pfx-password":              func(a *Args) { a.PFXPassword = "secret" },
 	} {
 		t.Run(flag, func(t *testing.T) {
 			args := createCSRArgs(t)
@@ -335,6 +357,8 @@ func TestValidateModesSignCSR(t *testing.T) {
 		"create":         {func(a *Args) { a.CreateCSR = "b.csr" }, []string{"--create-csr "}},
 		"key type":       {func(a *Args) { a.KeyType = "ECDSA-256" }, []string{"--key-type "}},
 		"private key":    {func(a *Args) { a.PrivateKey = "b.key" }, []string{"--private-key "}},
+		"pfx output":     {func(a *Args) { a.PFXOutput = "b.pfx" }, []string{"--pfx-output "}},
+		"pfx password":   {func(a *Args) { a.PFXPassword = "secret" }, []string{"--pfx-password "}},
 		"encrypt":        {func(a *Args) { a.EncryptTo = "age1a" }, []string{"--encrypt-to "}},
 		"code sign":      {func(a *Args) { a.CodeSigning = true }, []string{"--code-sign "}},
 		"chain":          {func(a *Args) { a.Chain = "1" }, []string{"--chain "}},
