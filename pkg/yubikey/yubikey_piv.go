@@ -22,6 +22,7 @@ import (
 	"crypto/ecdh"
 	"crypto/ecdsa"
 	"crypto/elliptic"
+	"crypto/rand"
 	"crypto/rsa"
 	"crypto/x509"
 	"encoding/hex"
@@ -53,6 +54,7 @@ type pivCard interface {
 	Version() piv.Version
 	Certificate(slot piv.Slot) (*x509.Certificate, error)
 	KeyInfo(slot piv.Slot) (piv.KeyInfo, error)
+	Attest(slot piv.Slot) (*x509.Certificate, error)
 	SetCertificate(key []byte, slot piv.Slot, cert *x509.Certificate) error
 	GenerateKey(key []byte, slot piv.Slot, opts piv.Key) (crypto.PublicKey, error)
 	PrivateKey(slot piv.Slot, public crypto.PublicKey, auth piv.KeyAuth) (crypto.PrivateKey, error)
@@ -282,7 +284,7 @@ func (t *Token) GenerateRoot(args *certtool.Args, touchPolicy TouchPolicy, overw
 //
 // Generating replaces whatever key was in slot, so GenerateIssued fails if slot
 // is in use, unless overwrite is true, and always if slot holds the CA.
-// Firmware before 5.3 cannot report a key that has no certificate.
+// Firmware before 5.3 may not reveal an imported key that has no certificate.
 func (t *Token) GenerateIssued(args *certtool.Args, slot string, touchPolicy TouchPolicy, overwrite bool) (*x509.Certificate, error) {
 	target, err := pivSlot(slot)
 	if err != nil {
@@ -304,6 +306,9 @@ func (t *Token) GenerateIssued(args *certtool.Args, slot string, touchPolicy Tou
 			return nil, err
 		}
 	}
+	if err := checkIssuable(args, issuer.Certificate); err != nil {
+		return nil, t.errorf(err, "the CA cannot sign this certificate")
+	}
 	managementKey, err := t.managementKey()
 	if err != nil {
 		return nil, err
@@ -324,7 +329,24 @@ func (t *Token) GenerateIssued(args *certtool.Args, slot string, touchPolicy Tou
 	return cert, nil
 }
 
-// checkEmpty returns an error if slot holds a certificate or a key.
+// checkIssuable returns an error if ca would not sign the certificate that args
+// describe. It signs a trial certificate with a throwaway key in place of the
+// CA's, so that a mistake is found before a key on the YubiKey is replaced.
+func checkIssuable(args *certtool.Args, ca *x509.Certificate) error {
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return err
+	}
+	trialCA := *ca
+	trialCA.PublicKey = key.Public()
+	trial := *args
+	trial.Issuer = &certtool.Issuer{Certificate: &trialCA, Signer: key}
+	_, err = certtool.IssueCertificate(&trial, key.Public())
+	return err
+}
+
+// checkEmpty returns an error if slot holds a certificate or a key, or cannot
+// be read.
 func (t *Token) checkEmpty(slot piv.Slot) error {
 	existing, err := t.yk.Certificate(slot)
 	switch {
@@ -332,8 +354,21 @@ func (t *Token) checkEmpty(slot piv.Slot) error {
 		return t.slotErrorf(slot, nil, "the slot already holds the certificate %q, and generating a key would destroy its key; choose another slot or overwrite it explicitly", existing.Subject.CommonName)
 	case !errors.Is(err, piv.ErrNotFound):
 		return t.slotErrorf(slot, err, "cannot check whether the slot is empty")
-	case t.slotPublicKey(slot) != nil:
+	}
+
+	switch v := t.yk.Version(); {
+	case versionAtLeast(v, 5, 3):
+		_, err = t.yk.KeyInfo(slot)
+	case versionAtLeast(v, 4, 3):
+		// Without key metadata, a key generated on the YubiKey still shows
+		// itself by attesting.
+		_, err = t.yk.Attest(slot)
+	}
+	switch {
+	case err == nil:
 		return t.slotErrorf(slot, nil, "the slot already holds a key without a certificate, and generating a key would destroy it; choose another slot or overwrite it explicitly")
+	case !errors.Is(err, piv.ErrNotFound):
+		return t.slotErrorf(slot, err, "cannot check whether the slot is empty")
 	}
 	return nil
 }
@@ -423,8 +458,11 @@ func (t *Token) notePINFailure(err error) {
 }
 
 // managementKey returns the configured management key, else the
-// PIN-protected management key stored on the YubiKey, else the default.
+// PIN-protected management key stored on the YubiKey, else the default. It
+// also verifies the PIN, so that a wrong one is found before the management key
+// is used to replace anything.
 func (t *Token) managementKey() ([]byte, error) {
+	var configured []byte
 	if t.cfg.ManagementKey != "" {
 		t.managementKeySource = managementKeyConfigured
 		key, err := hex.DecodeString(strings.TrimSpace(t.cfg.ManagementKey))
@@ -436,8 +474,7 @@ func (t *Token) managementKey() ([]byte, error) {
 		default:
 			return nil, fmt.Errorf("YubiKey management key is %d bytes, it must be 16, 24, or 32 bytes (32, 48, or 64 hex digits)", len(key))
 		}
-		t.defaultManagementKey = bytes.Equal(key, piv.DefaultManagementKey)
-		return key, nil
+		configured = key
 	}
 
 	pin, err := t.getPIN()
@@ -445,6 +482,10 @@ func (t *Token) managementKey() ([]byte, error) {
 		return nil, err
 	}
 	metadata, err := t.yk.Metadata(pin)
+	if configured != nil && (err == nil || errors.Is(err, piv.ErrNotFound)) {
+		t.defaultManagementKey = bytes.Equal(configured, piv.DefaultManagementKey)
+		return configured, nil
+	}
 	switch {
 	case errors.Is(err, piv.ErrNotFound):
 		// No PIN-protected management key is stored.
@@ -491,7 +532,7 @@ func (t *Token) slotErrorf(slot piv.Slot, err error, format string, args ...any)
 	if err == nil {
 		return errors.New(prefix + msg)
 	}
-	if hint := t.hint(err); hint != "" {
+	if hint := t.hint(err); hint != "" && !strings.Contains(err.Error(), hint) {
 		return fmt.Errorf("%s%s: %w; %s", prefix, msg, err, hint)
 	}
 	return fmt.Errorf("%s%s: %w", prefix, msg, err)
@@ -513,7 +554,7 @@ func (t *Token) hint(err error) string {
 			source = "provided"
 		}
 		return fmt.Sprintf("the YubiKey rejected the %s management key; provide the management key that was set on this YubiKey", source)
-	case errors.As(err, &authErr) && (authErr.Retries == 0 || strings.Contains(msg, "blocked")):
+	case errors.As(err, &authErr) && (authErr.Retries == 0 || strings.Contains(msg, "method blocked")):
 		return "the PIN is blocked; unblock it with the PUK, for example with `ykman piv access unblock-pin`"
 	case errors.As(err, &authErr):
 		attempts := "attempts remain"

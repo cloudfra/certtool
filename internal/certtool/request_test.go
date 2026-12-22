@@ -22,8 +22,10 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/asn1"
 	"encoding/pem"
 	"log/slog"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -275,6 +277,48 @@ func TestRequestedNames_Escaped(t *testing.T) {
 		if !strings.Contains(names, want) {
 			t.Errorf("requestedNames() = %s, want it to contain %s", names, want)
 		}
+	}
+}
+
+// The person signing should see everything a request asks for, above all to be
+// a CA.
+func TestRequestedNames_CAEmailsAndURIs(t *testing.T) {
+	newRequest := func(t *testing.T, isCA bool) *x509.CertificateRequest {
+		t.Helper()
+
+		key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			t.Fatal(err)
+		}
+		value, err := asn1.Marshal(struct {
+			IsCA bool `asn1:"optional"`
+		}{isCA})
+		if err != nil {
+			t.Fatal(err)
+		}
+		der, err := x509.CreateCertificateRequest(rand.Reader, &x509.CertificateRequest{
+			EmailAddresses:  []string{"a@example.com"},
+			URIs:            []*url.URL{{Scheme: "spiffe", Host: "example.com", Path: "/a"}},
+			ExtraExtensions: []pkix.Extension{{Id: asn1.ObjectIdentifier{2, 5, 29, 19}, Value: value}},
+		}, key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		csr, err := x509.ParseCertificateRequest(der)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return csr
+	}
+
+	names := requestedNames(newRequest(t, true))
+	for _, want := range []string{"CA true", "a@example.com", "spiffe://example.com/a"} {
+		if !strings.Contains(names, want) {
+			t.Errorf("requestedNames() = %s, want it to contain %s", names, want)
+		}
+	}
+	if names := requestedNames(newRequest(t, false)); !strings.Contains(names, "CA false") {
+		t.Errorf("requestedNames() = %s, want CA false", names)
 	}
 }
 
