@@ -344,9 +344,22 @@ A reused certificate must still fit the spec. certtool stops with an error, befo
 - it is a leaf for other `hostnames` or `emailAddresses` than the spec lists. Order, case, ports, and `localhost` and `127.0.0.1` do not matter, unless the spec sets `noLocalhost`;
 - it is for another purpose: TLS, email, or code signing;
 - it has expired;
-- it is not signed by its parent in the spec, for example because the parent's files were deleted and the parent was regenerated.
+- it is not signed by its parent in the spec, for example because the parent's files were deleted and the parent was regenerated;
+- its `.pfx` exists but does not open with the spec's password, or holds another certificate or key. After changing a password, delete the `.pfx`; it is built again from the existing key.
 
 A reused entry's other fields, such as `validity` and `organization`, are not compared. To regenerate one certificate, delete its `.crt` and `.key` files, along with those of everything below it. To regenerate everything, pass `--overwrite`. A code signing entry whose `.pfx` is missing gets a new `.pfx` built from its existing key.
+
+### Keep the output directory private
+
+A CA found in `--output-dir` is used to sign, so anyone who can put files there can give you a CA whose key they know, and anyone who can read the keys there can use them. certtool warns when another user:
+
+- can change the output directory;
+- can change a private key or `.pfx` it reuses, or owns it;
+- can read a private key or `.pfx` it reuses, unless it is encrypted with `--encrypt-to`.
+
+It looks at owners and mode bits, or at the access control list on Windows. Administrators, `root`, and a user's own group do not count as other users. Pass `--strict-dir` to stop instead of warning, for example in a script whose log nobody reads.
+
+certtool never changes the permissions of a file it reuses, because a server may depend on them. To make a key private again, run `chmod 600` on it, or on Windows `icacls FILE /inheritance:r /grant:r "%USERNAME%:F"`. If someone who should not have the key could read it, regenerate it.
 
 ### Planning for growth
 

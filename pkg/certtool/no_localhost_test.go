@@ -44,6 +44,17 @@ func TestGenerateKeyPair_NoLocalhost(t *testing.T) {
 	}
 }
 
+// A localhost the caller asked for is an error when the CA does not permit it,
+// instead of a certificate without it.
+func TestGenerateKeyPair_NoLocalhostNotPermitted(t *testing.T) {
+	t.Parallel()
+	_, ca := generateCert(t, &Args{CA: true, PermittedDNSDomains: []string{"example.com"}})
+	args := &Args{ParentKeyPair: ca, Hostnames: []string{"localhost"}, NoLocalhost: true}
+	if _, err := GenerateKeyPair(args); err == nil || !strings.Contains(err.Error(), "only permits the DNS domains example.com") {
+		t.Errorf("GenerateKeyPair() err = %v, want the name constraints error", err)
+	}
+}
+
 // Turning noLocalhost on is a request to narrow the certificate, so a reused
 // one that still has the loopback names must not pass for it.
 func TestGenerateFromSpec_NoLocalhostReuse(t *testing.T) {
