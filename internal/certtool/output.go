@@ -15,8 +15,11 @@
 package certtool
 
 import (
+	"context"
 	"fmt"
+	"os"
 
+	"github.com/cloudfra/certtool/internal/logging"
 	"github.com/cloudfra/certtool/internal/safefile"
 	certlib "github.com/cloudfra/certtool/pkg/certtool"
 )
@@ -60,4 +63,15 @@ func checkOutputs(args Args) error {
 		}
 	}
 	return nil
+}
+
+// warnReplacesKey logs that writing a key to path, as enc names it, replaces
+// one that is there. An empty file, as mktemp makes, holds no key.
+func warnReplacesKey(ctx context.Context, enc *certlib.KeyEncryption, path string) {
+	if enc.Encrypts() {
+		path += certlib.EncryptedSuffix
+	}
+	if info, err := os.Stat(path); err == nil && info.Size() > 0 {
+		logging.FromContext(ctx).Warn("replacing an existing private key, which cannot be undone; the certificates of a CA whose key is replaced cannot be renewed under it", "path", path)
+	}
 }
