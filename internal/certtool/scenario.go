@@ -119,6 +119,7 @@ func validateScenario(args Args, scenarios []string) error {
 		{"--parent-public-certificate", args.ParentPublicCertificate != "", false},
 		{"--parent-private-key", args.ParentPrivateKey != "", false},
 		{"--code-sign", args.CodeSigning, false},
+		{"--no-localhost", args.NoLocalhost, false},
 		{"--pfx-output", args.PFXOutput != defaults.PFXOutput, false},
 		{"--pfx-password", args.PFXPassword != "", false},
 		{"--spec", args.Spec != "", false},

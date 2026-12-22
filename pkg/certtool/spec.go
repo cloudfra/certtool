@@ -113,6 +113,11 @@ type CertificateSpec struct {
 	// is removed, because SANs cannot hold ports.
 	Hostnames []string `yaml:"hostnames,omitempty"`
 
+	// NoLocalhost leaves out localhost and 127.0.0.1, which certtool otherwise
+	// adds to every TLS leaf. Use it for a server that others reach by name and
+	// for client certificates. Leaf TLS certificates only.
+	NoLocalhost bool `yaml:"noLocalhost,omitempty"`
+
 	// EmailAddresses makes a leaf a person's certificate, for S/MIME and Git
 	// commit signing: the addresses become subject alternative names, the
 	// extended key usages are email protection and TLS client, and
@@ -207,6 +212,9 @@ func validateSpec(spec *CertificateSpec) error {
 	}
 	if len(spec.EmailAddresses) > 0 && (spec.CertificateAuthority || spec.CodeSigning) {
 		return fmt.Errorf("spec %q sets emailAddresses, which only apply to a leaf TLS certificate; remove certificateAuthority and codeSigning, or emailAddresses", spec.CommonName)
+	}
+	if spec.NoLocalhost && (spec.CertificateAuthority || spec.CodeSigning) {
+		return fmt.Errorf("spec %q sets noLocalhost, but only leaf TLS certificates get localhost; remove it", spec.CommonName)
 	}
 	if spec.SSHPublicKey && spec.CertificateAuthority {
 		return fmt.Errorf("spec %q sets sshPublicKey on a CA, whose key should only sign certificates; set it on a leaf", spec.CommonName)
@@ -982,6 +990,7 @@ func specToArgs(spec *CertificateSpec) *Args {
 		Locality:           spec.Locality,
 		Province:           spec.Province,
 		Hostnames:          spec.Hostnames,
+		NoLocalhost:        spec.NoLocalhost,
 		EmailAddresses:     spec.EmailAddresses,
 	}
 

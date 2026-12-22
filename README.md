@@ -71,7 +71,7 @@ Running the same `--scenario` command again is safe in automation: it reuses the
 * Generate whole certificate hierarchies (root, intermediates, leaves) in one command with `--chain`, or from a YAML spec with `--spec`.
 * RSA (2048, 4096-bit) and ECDSA (P-256, P-384, P-521) key algorithms, signed with a hash that matches the key (SHA-256, or SHA-384/SHA-512 for P-384/P-521).
 * Subject Alternative Names (SANs) for hostnames and IP addresses.
-* Always includes `localhost` and `127.0.0.1` as SANs (TLS mode).
+* Includes `localhost` and `127.0.0.1` as SANs in TLS mode, unless you pass `--no-localhost`.
 * Configure X.509 subject fields: Country, Organization, Locality, Province, and more.
 * Available as a Go library (`github.com/cloudfra/certtool/pkg/certtool`) for programmatic certificate generation.
 * The library also builds the TLS configurations for a service whose clients pin its certificate, or that uses mutual TLS: `SelfSignedServer`, `PinnedClientTLS`, `MutualServerTLS`, and `MutualClientTLS`.
@@ -202,6 +202,7 @@ See [SSH certificate authority](docs/use-cases/ssh-ca.md).
 | `--permitted-ip-ranges`       |                  | With `--ca` or `--yubikey-generate-root`: comma-separated CIDR ranges that certificates below the CA may use                               |
 | `--key-type`                  | `RSA-2048`       | Key algorithm and length (`RSA-2048`, `RSA-4096`, `ECDSA-256`, `ECDSA-384`, `ECDSA-521`)                                                   |
 | `--hostnames`                 |                  | Comma-separated hostnames and IP addresses to add as SANs                                                                                  |
+| `--no-localhost`              | `false`          | Leave out the `localhost` and `127.0.0.1` SANs that TLS certificates get otherwise                                                         |
 | `--validity`                  | `8760h` (1 year) | How long the certificate is valid for, as a Go duration (e.g. `8760h`, `720h`, `24h`)                                                      |
 | `--common-name`               |                  | Common Name (CN) field of the X.509 subject (defaults to `--organization`)                                                                 |
 | `--country`                   | `US`             | Country (C) field of the X.509 subject                                                                                                     |
