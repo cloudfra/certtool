@@ -565,9 +565,9 @@ func GenerateFromSpecWithIssuer(specs []CertificateSpec, outputDir string, issue
 // Unless opts.Overwrite is set, a certificate whose certificate and key files
 // already exist is reused, and only the certificates that are missing are
 // generated, signed by their reused or new parents. A reused certificate must
-// still fit the spec and the hierarchy: its key must match it, its common name
-// and CA flag must match the spec, it must not have expired, and it must be
-// signed by its parent. Otherwise the error wraps ErrExistingFiles.
+// still fit the spec and the hierarchy: its key must match it, its common name,
+// CA flag, key type, purpose, and names must match the spec, it must not have
+// expired, and it must be signed by its parent. Otherwise the error wraps ErrExistingFiles.
 func GenerateFromSpecWithOptions(specs []CertificateSpec, outputDir string, opts SpecOptions) ([]GenerationOutput, error) {
 	// Specs built in code skip UnmarshalSpec, so check every filename before
 	// anything is generated or written.
@@ -786,6 +786,10 @@ func checkReusedKeyPair(spec *CertificateSpec, args *Args, kp *KeyPair, certPath
 	}
 	if args.EmailProtection && len(cert.ExtKeyUsage) > 0 && !slices.Contains(cert.ExtKeyUsage, x509.ExtKeyUsageEmailProtection) {
 		return nil, problem("does not allow email protection, which the certificates with emailAddresses below it need")
+	}
+
+	if msg := reusedFieldsProblem(cert, args); msg != "" {
+		return nil, problem("%s", msg)
 	}
 
 	var parent *x509.Certificate

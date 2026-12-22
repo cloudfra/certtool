@@ -142,9 +142,17 @@ func TestScenarioSpecGenerates(t *testing.T) {
 				issuer = newTestIssuer(t)
 				roots.AddCert(issuer.Certificate)
 			}
-			out, err := GenerateFromSpecWithIssuer(specs, t.TempDir(), issuer)
+			dir := t.TempDir()
+			out, err := GenerateFromSpecWithIssuer(specs, dir, issuer)
 			if err != nil {
 				t.Fatalf("GenerateFromSpecWithIssuer() err = %v", err)
+			}
+			again, err := GenerateFromSpecWithIssuer(specs, dir, issuer)
+			if err != nil {
+				t.Fatalf("GenerateFromSpecWithIssuer() of the unchanged spec again err = %v", err)
+			}
+			if _, generated := reusedNames(again); len(generated) != 0 {
+				t.Errorf("the unchanged spec generated %v again, want everything reused", generated)
 			}
 
 			var leaves []*x509.Certificate
