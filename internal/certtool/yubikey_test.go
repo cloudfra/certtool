@@ -18,6 +18,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	certlib "github.com/cloudfra/certtool/pkg/certtool"
 )
 
 func TestValidateModesYubiKey(t *testing.T) {
@@ -108,6 +110,9 @@ func TestValidateModesYubiKeyAllowed(t *testing.T) {
 		"generate opts": func(a *Args) {
 			a.YubiKeyGenerateRoot, a.YubiKeyTouchPolicy, a.YubiKeyOverwrite, a.YubiKeySlot = true, "always", true, "82"
 		},
+		"key slot opts": func(a *Args) {
+			a.YubiKey, a.CodeSigning, a.YubiKeyKeySlot, a.YubiKeyTouchPolicy, a.YubiKeyOverwrite = true, true, "82", "cached", true
+		},
 		"serial and pin": func(a *Args) {
 			a.YubiKey, a.YubiKeySerial, a.YubiKeyPIN = true, "1234567", "123456"
 		},
@@ -119,6 +124,60 @@ func TestValidateModesYubiKeyAllowed(t *testing.T) {
 				t.Errorf("validateModes() err = %v, want nil", err)
 			}
 		})
+	}
+}
+
+func TestValidateModesYubiKeyKeySlot(t *testing.T) {
+	for flag, set := range map[string]func(*Args){
+		"--yubikey":               func(a *Args) { a.YubiKey = false },
+		"--code-sign":             func(a *Args) { a.CodeSigning = false },
+		"--ca":                    func(a *Args) { a.CA = true },
+		"--sign-csr":              func(a *Args) { a.SignCSR = "a.csr" },
+		"--create-csr":            func(a *Args) { a.CreateCSR = "a.csr" },
+		"--encrypt-to":            func(a *Args) { a.EncryptTo = "age1a" },
+		"--chain":                 func(a *Args) { a.Chain = "1" },
+		"--spec":                  func(a *Args) { a.Spec = "a.yaml" },
+		"--scenario":              func(a *Args) { a.Scenario = "code-sign" },
+		"--export-spec":           func(a *Args) { a.ExportSpec = "a.yaml" },
+		"--private-key":           func(a *Args) { a.PrivateKey = "a.key" },
+		"--pfx-output":            func(a *Args) { a.PFXOutput = "a.pfx" },
+		"--pfx-password":          func(a *Args) { a.PFXPassword = "secret" },
+		"--yubikey-generate-root": func(a *Args) { a.YubiKeyGenerateRoot = true },
+	} {
+		t.Run(flag, func(t *testing.T) {
+			args := DefaultArgs()
+			args.YubiKey, args.CodeSigning, args.YubiKeyKeySlot, args.CommonName = true, true, "82", "a"
+			args.YubiKeySerial, args.YubiKeyPIN = "1", "123456"
+			set(&args)
+			err := Run(t.Context(), args)
+			if err == nil || !strings.Contains(err.Error(), "--yubikey-key-slot") || !strings.Contains(err.Error(), flag) {
+				t.Errorf("Run() err = %v, want it to name --yubikey-key-slot and %s", err, flag)
+			}
+		})
+	}
+}
+
+// The key type of the --target profile applies as for any code signing
+// certificate, not the RSA-2048 of the YubiKey library.
+func TestIssuedKeyArgs_DefaultKeyType(t *testing.T) {
+	args := DefaultArgs()
+	args.CodeSigning = true
+	for target, want := range map[string]certlib.KeyType{
+		"":         {Algorithm: algorithmECDSA, KeyLength: 256},
+		"windows7": {Algorithm: algorithmRSA, KeyLength: 2048},
+	} {
+		args.Target = target
+		got, err := issuedKeyArgs(t.Context(), args)
+		if err != nil {
+			t.Fatalf("issuedKeyArgs() err = %v", err)
+		}
+		if got.KeyType == nil || *got.KeyType != want {
+			t.Errorf("key type for target %q = %v, want %v", target, got.KeyType, want)
+		}
+	}
+	args.Target, args.KeyType = "", "ECDSA-384"
+	if got, err := issuedKeyArgs(t.Context(), args); err != nil || got.KeyType.KeyLength != 384 {
+		t.Errorf("issuedKeyArgs() = %v, %v, want the ECDSA-384 of --key-type", got, err)
 	}
 }
 
@@ -179,6 +238,10 @@ func TestYubiKeyMissingPIN(t *testing.T) {
 	}{
 		{"--yubikey", func(a *Args) { a.YubiKey = true }},
 		{"--yubikey", func(a *Args) { a.YubiKey, a.Chain = true, "1,1" }},
+		{"--yubikey", func(a *Args) {
+			a.YubiKey, a.CodeSigning, a.YubiKeyKeySlot = true, true, "82"
+			a.PrivateKey, a.PFXOutput = DefaultArgs().PrivateKey, DefaultArgs().PFXOutput
+		}},
 		{"--yubikey-generate-root", func(a *Args) { a.YubiKeyGenerateRoot = true }},
 		{"--age-yubikey", func(a *Args) { a.AgeYubiKey, a.Chain, a.YubiKeySerial = true, "1,1", "1" }},
 	} {
@@ -206,6 +269,10 @@ func TestRunYubiKeyUnavailable(t *testing.T) {
 		"yubikey":  func(a *Args) { a.YubiKey = true },
 		"chain":    func(a *Args) { a.YubiKey, a.Chain = true, "1,1" },
 		"generate": func(a *Args) { a.YubiKeyGenerateRoot = true },
+		"key slot": func(a *Args) {
+			a.YubiKey, a.CodeSigning, a.YubiKeyKeySlot, a.PFXOutput = true, true, "82", DefaultArgs().PFXOutput
+			a.PrivateKey = DefaultArgs().PrivateKey
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			args := testArgs(t)

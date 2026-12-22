@@ -98,3 +98,16 @@ certtool --yubikey --code-sign --common-name "Acme Release Signing" --organizati
 ```
 
 Then install the YubiKey root certificate (`root.crt`), not `release.pfx`, in `Cert:\LocalMachine\Root` on the machines that run your software.
+
+### Keep the signing key on the YubiKey
+
+`release.pfx` can be copied. A key generated on the YubiKey cannot. `--yubikey-key-slot` makes the code signing key in a second slot, and the root in slot `9c` signs its certificate:
+
+```bash
+certtool --yubikey --code-sign --common-name "Acme Release" --organization Acme \
+  --yubikey-key-slot 82 --key-type ECDSA-384 --public-certificate release.crt
+```
+
+Check first that the slot is free with `ykman piv info`, which lists the slots in use. certtool refuses a slot that holds a certificate, or a key on firmware 5.3 or newer; older firmware cannot report a key that has no certificate. It never generates a key in the root's own slot.
+
+Every signature with the new key needs the PIN and, by default, a touch. `--yubikey-touch-policy` changes that.

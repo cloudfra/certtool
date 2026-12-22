@@ -131,6 +131,8 @@ type Args struct {
 	YubiKeySerial string
 	// YubiKeySlot is --yubikey-slot.
 	YubiKeySlot string
+	// YubiKeyKeySlot is --yubikey-key-slot.
+	YubiKeyKeySlot string
 	// YubiKeyPIN is --yubikey-pin. Empty uses the CERTTOOL_YUBIKEY_PIN
 	// environment variable.
 	YubiKeyPIN string
@@ -182,6 +184,9 @@ func Run(ctx context.Context, args Args) error {
 		return nil
 	}
 
+	if err := validateKeySlot(args); err != nil {
+		return err
+	}
 	if err := validateRequestModes(args); err != nil {
 		return err
 	}
@@ -210,6 +215,10 @@ func Run(ctx context.Context, args Args) error {
 	}
 	if args.YubiKeyGenerateRoot {
 		return runYubiKeyGenerateRoot(ctx, args)
+	}
+
+	if args.YubiKeyKeySlot != "" {
+		return runYubiKeyGenerateIssued(ctx, args)
 	}
 
 	if args.ExportSpec != "" && args.YubiKey {
@@ -298,8 +307,8 @@ func validateModes(args Args) error {
 	if args.YubiKeyGenerateRoot && (hasChain || hasSpec || args.ExportSpec != "" || args.CodeSigning || args.ParentPublicCertificate != "" || args.ParentPrivateKey != "") {
 		return errors.New("--yubikey-generate-root cannot be combined with --chain, --spec, --export-spec, --code-sign, or --parent-public-certificate/--parent-private-key")
 	}
-	if !args.YubiKeyGenerateRoot && (args.YubiKeyOverwrite || args.YubiKeyTouchPolicy != defaults.YubiKeyTouchPolicy) {
-		return errors.New("--yubikey-touch-policy and --yubikey-overwrite only apply to --yubikey-generate-root")
+	if !args.YubiKeyGenerateRoot && args.YubiKeyKeySlot == "" && (args.YubiKeyOverwrite || args.YubiKeyTouchPolicy != defaults.YubiKeyTouchPolicy) {
+		return errors.New("--yubikey-touch-policy and --yubikey-overwrite only apply to --yubikey-generate-root and --yubikey-key-slot")
 	}
 	if !args.YubiKey && !args.YubiKeyGenerateRoot && !args.AgeYubiKey && (args.YubiKeySerial != "" || args.YubiKeySlot != defaults.YubiKeySlot || args.YubiKeyPIN != "" || args.YubiKeyManagementKey != "") {
 		return errors.New("the --yubikey-* options need --yubikey, --yubikey-generate-root, or --age-yubikey")
