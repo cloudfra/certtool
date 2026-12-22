@@ -24,6 +24,7 @@ certtool --spec certs/web.yaml --output-dir certs
 | [`web`](#web)                           | A root CA and an issuing CA, name constrained to the hostnames, and a server certificate for websites and APIs.                            |
 | [`local-dev`](#local-dev)               | A self-signed certificate for localhost and development hostnames.                                                                         |
 | [`mtls`](#mtls)                         | A root CA and an issuing CA that sign a server certificate and client certificates for mutual TLS, such as gRPC.                           |
+| [`grpc`](#grpc)                         | A gRPC server that clients authenticate by pinning its certificate, or with --clients, a CA and client certificates for mutual TLS.        |
 | [`microservices`](#microservices)       | A root CA and an issuing CA that sign one certificate per service, used both to serve and to call the other services.                      |
 | [`database`](#database)                 | A CA that signs a server certificate per database host and client certificates for database users (PostgreSQL, MySQL, Redis, MongoDB).     |
 | [`active-directory`](#active-directory) | An enterprise root CA and issuing CA that sign LDAPS certificates for Active Directory domain controllers, with .pfx files to import.      |
@@ -42,7 +43,7 @@ certtool --spec certs/web.yaml --output-dir certs
 | [`code-sign`](#code-sign)               | A code signing certificate for Windows (signtool) or Linux (osslsigncode).                                                                 |
 | [`proxy`](#proxy)                       | A CA for a TLS-inspecting proxy (Squid, mitmproxy), which signs a certificate for each site on the fly.                                    |
 
-Other systems fit one of these: `web` for OpenLDAP, mail servers, and Elasticsearch over HTTPS; `git` for Subversion and Mercurial over HTTPS; `ssh` for SFTP-only accounts and rsync backups; `mtls` for gRPC; `microservices` for a service mesh without its own CA.
+Other systems fit one of these: `web` for OpenLDAP, mail servers, and Elasticsearch over HTTPS; `git` for Subversion and Mercurial over HTTPS; `ssh` for SFTP-only accounts and rsync backups; `microservices` for a service mesh without its own CA.
 
 ## web
 
@@ -218,6 +219,47 @@ It writes certs/mtls.yaml and generates the certificates in it:
           validity: 2160h
           organization: Acme
           filename: mtls-client-orders
+```
+
+## grpc
+
+A gRPC server that clients authenticate by pinning its certificate, or with --clients, a CA and client certificates for mutual TLS.
+
+- `--hostnames`: the names and IP addresses clients dial.
+- `--clients`: optional, the client programs, one certificate each, which makes the server use mutual TLS.
+
+```bash
+certtool --scenario grpc --organization Acme --hostnames studio.example.com,192.168.1.20 --output-dir certs
+```
+
+It writes certs/grpc.yaml and generates the certificates in it:
+
+```yaml
+# certtool spec for --scenario grpc, written by:
+#   certtool --scenario grpc --organization Acme --hostnames studio.example.com,192.168.1.20 --output-dir certs
+# which also generated the certificates. To change them, edit this file, then run:
+#   certtool --spec certs/grpc.yaml --output-dir certs
+# Running it again reuses the certificates already in the output directory,
+# so you can add entries later. Format: https://github.com/cloudfra/certtool/blob/main/docs/spec.md
+
+# Scenario grpc: A gRPC server that clients authenticate by pinning its certificate, or with --clients, a CA and client certificates for mutual TLS.
+
+# Server certificate. The server keeps grpc-server.crt and grpc-server.key; no client needs either file.
+# A client pins the certificate instead of trusting a CA: give it the SHA-256 that certtool logs as sha256, or that
+# openssl x509 -in grpc-server.crt -noout -fingerprint -sha256 prints.
+# In Go, github.com/cloudfra/certtool/pkg/certtool makes the TLS configuration for credentials.NewTLS:
+# PinnedClientTLS with the pin, for the clients.
+# The pin tells clients which server it is, not the server which client it is. For that, certtool --scenario grpc --token
+# also makes a random bearer token, or name the clients with --clients to use mutual TLS.
+- commonName: studio.example.com
+  keyType: ECDSA-256
+  # To renew, delete grpc-server.crt and grpc-server.key, run the spec again, and give every client the new pin.
+  validity: 8760h
+  organization: Acme
+  hostnames:
+    - studio.example.com
+    - 192.168.1.20
+  filename: grpc-server
 ```
 
 ## microservices

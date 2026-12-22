@@ -1,0 +1,62 @@
+{{- /*
+summary: A gRPC server that clients authenticate by pinning its certificate, or with --clients, a CA and client certificates for mutual TLS.
+hostnames: required
+hostnamesHelp: the names and IP addresses clients dial
+clients: optional
+clientsHelp: the client programs, one certificate each, which makes the server use mutual TLS
+*/ -}}
+
+{{- define "grpc.go" -}}
+# In Go, github.com/cloudfra/certtool/pkg/certtool makes the TLS configuration for credentials.NewTLS:
+{{- end }}
+
+{{- define "grpc.server" }}
+- commonName: {{ yaml (host (index .Hostnames 0)) }}
+  keyType: {{ .KeyTypeOr "ECDSA-256" }}
+  {{- if .Clients }}
+  {{ template "renew" "grpc-server" }}
+  {{- else }}
+  # To renew, delete grpc-server.crt and grpc-server.key, run the spec again, and give every client the new pin.
+  {{- end }}
+  validity: {{ if .Clients }}{{ .ValidityOr "2160h" }}{{ else }}{{ .ValidityOr "8760h" }}{{ end }}
+  {{- include "subject" . | nindent 2 }}
+  hostnames:{{ include "items" .Hostnames | nindent 4 }}
+  filename: grpc-server
+{{- end }}
+
+{{- if .Clients }}
+# CA. The server and every client trust grpc-ca.crt.
+{{- if .ExternalRoot }}
+{{ template "yubikey" }}
+{{- end }}
+{{ include "ca-key" "grpc-ca" }}
+{{ include "ca" (dict "o" . "name" (print .Organization " gRPC CA") "file" "grpc-ca" "keyType" "ECDSA-384") }}
+  {{- include "constraints" (constraints .Hostnames) | nindent 2 }}
+  children:
+    # Server certificate. The server keeps grpc-server.crt, grpc-server.key, and grpc-ca.crt.
+    {{ template "grpc.go" }}
+    # MutualServerTLS for the server and MutualClientTLS for the clients.
+    {{- include "grpc.server" . | nindent 4 }}
+    {{- range .Clients }}
+    {{- $file := print "grpc-client-" (slug .) }}
+    # Client certificate for {{ . }}, which keeps {{ $file }}.crt, {{ $file }}.key, and grpc-ca.crt.
+    # The server sees {{ . }} as the subject common name: authorize on it, not just on the CA.
+    - commonName: {{ yaml . }}
+      keyType: {{ $.KeyTypeOr "ECDSA-256" }}
+      validity: {{ $.ValidityOr "2160h" }}
+      {{- include "subject" $ | nindent 6 }}
+      filename: {{ $file }}
+    {{- end }}
+{{- else }}
+# Server certificate. The server keeps grpc-server.crt and grpc-server.key; no client needs either file.
+# A client pins the certificate instead of trusting a CA: give it the SHA-256 that certtool logs as sha256, or that
+# openssl x509 -in grpc-server.crt -noout -fingerprint -sha256 prints.
+{{ template "grpc.go" }}
+# PinnedClientTLS with the pin, for the clients.
+# The pin tells clients which server it is, not the server which client it is. For that, certtool --scenario grpc --token
+# also makes a random bearer token, or name the clients with --clients to use mutual TLS.
+{{- if .ExternalRoot }}
+{{ template "yubikey" }}
+{{- end }}
+{{- include "grpc.server" . }}
+{{- end }}

@@ -22,6 +22,7 @@ package certtool
 import (
 	"context"
 	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"os"
@@ -122,6 +123,8 @@ type Args struct {
 	Scenario string
 	// Clients is --clients, comma separated.
 	Clients string
+	// Token is --token.
+	Token bool
 
 	// YubiKey is --yubikey.
 	YubiKey bool
@@ -290,6 +293,9 @@ func validateModes(args Args) error {
 	}
 	if args.Overwrite && !hasChain && !hasSpec {
 		return errors.New("--overwrite only applies to --spec and --chain, which otherwise reuse the certificates already in --output-dir")
+	}
+	if args.Token {
+		return errors.New("--token only applies to --scenario grpc")
 	}
 	if hasCAConstraints := args.MaxPathLen != defaults.MaxPathLen || args.PermittedDNSDomains != "" || args.PermittedIPRanges != ""; hasCAConstraints {
 		switch {
@@ -557,6 +563,9 @@ func generateAndLogResults(ctx context.Context, specs []certlib.CertificateSpec,
 			msg = "reused existing certificate"
 		}
 		attrs := []any{"cn", r.CommonName, "cert", r.CertPath, "key", r.KeyPath}
+		if block, _ := pem.Decode(r.KeyPair.PublicCertificate); block != nil {
+			attrs = append(attrs, "sha256", certlib.Fingerprint(block.Bytes))
+		}
 		if r.PFXPath != "" {
 			attrs = append(attrs, "pfx", r.PFXPath)
 		}

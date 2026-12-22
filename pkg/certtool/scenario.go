@@ -37,6 +37,7 @@ const (
 	ScenarioWeb             = "web"
 	ScenarioLocalDev        = "local-dev"
 	ScenarioMTLS            = "mtls"
+	ScenarioGRPC            = "grpc"
 	ScenarioMicroservices   = "microservices"
 	ScenarioDatabase        = "database"
 	ScenarioActiveDirectory = "active-directory"
@@ -59,7 +60,7 @@ const (
 // scenarioOrder is the order the docs and --scenario help list the
 // scenarios in.
 var scenarioOrder = []string{
-	ScenarioWeb, ScenarioLocalDev, ScenarioMTLS, ScenarioMicroservices, ScenarioDatabase, ScenarioActiveDirectory,
+	ScenarioWeb, ScenarioLocalDev, ScenarioMTLS, ScenarioGRPC, ScenarioMicroservices, ScenarioDatabase, ScenarioActiveDirectory,
 	ScenarioKubernetes, ScenarioVPN, ScenarioEAPTLS, ScenarioIoT, ScenarioKafka, ScenarioDocker, ScenarioGit,
 	ScenarioSSH, ScenarioFTPS, ScenarioIOS, ScenarioAndroid, ScenarioAndroidSigning, ScenarioCodeSign, ScenarioProxy,
 }
