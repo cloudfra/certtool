@@ -11,6 +11,7 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+
 package certtool
 
 import (
@@ -51,14 +52,14 @@ func exchange(t *testing.T, server, client *tls.Config) (resumed bool, err error
 	dialer := &tls.Dialer{NetDialer: &net.Dialer{Timeout: 10 * time.Second}, Config: client}
 	conn, err := dialer.DialContext(t.Context(), "tcp", listener.Addr().String())
 	if err != nil {
-		<-served
+		_ = <-served
 		return false, err
 	}
 	defer conn.Close() //nolint:errcheck // The test is over.
 	// Reading to the end receives the session ticket and a rejected client
 	// certificate's alert.
 	if _, err := io.ReadAll(conn); err != nil {
-		<-served
+		_ = <-served
 		return false, err
 	}
 	tlsConn, ok := conn.(*tls.Conn)
