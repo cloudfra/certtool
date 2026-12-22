@@ -406,66 +406,19 @@ func createCertificateAndPrivateKeyPEM(args *Args) (*KeyPair, error) {
 		return nil, err
 	}
 
-	var parentSigner crypto.Signer
-	parentTemplate := certTemplate
-
-	if args.Issuer != nil && args.ParentKeyPair != nil {
-		return nil, fmt.Errorf("issuer and parent key pair are mutually exclusive")
-	}
-
-	if args.Issuer != nil {
-		if args.Issuer.Certificate == nil || args.Issuer.Signer == nil {
-			return nil, fmt.Errorf("issuer must have both a certificate and a signer")
-		}
-		parentTemplate = args.Issuer.Certificate
-		parentSigner = args.Issuer.Signer
-	}
-
-	if args.ParentKeyPair != nil {
-		hasPublicCertificate := len(args.ParentKeyPair.PublicCertificate) > 0
-		hasPrivateKey := len(args.ParentKeyPair.PrivateKey) > 0
-		switch {
-		case hasPublicCertificate && !hasPrivateKey:
-			return nil, fmt.Errorf("root public certificate data was set but root private key data was not")
-		case !hasPublicCertificate && hasPrivateKey:
-			return nil, fmt.Errorf("root private key data was set but root public certificate data was not")
-		case hasPublicCertificate && hasPrivateKey:
-			parentPublicCertificateT, parentPrivateKeyT, readErr := ReadKeyPair(args.ParentKeyPair.PublicCertificate, args.ParentKeyPair.PrivateKey)
-			if readErr != nil {
-				return nil, readErr
-			}
-			signer, ok := parentPrivateKeyT.(crypto.Signer)
-			if !ok {
-				return nil, fmt.Errorf("parent private key of type %T cannot sign certificates", parentPrivateKeyT)
-			}
-			parentTemplate = parentPublicCertificateT
-			parentSigner = signer
-		}
-	}
-
-	if parentSigner == nil {
-		parentSigner, _ = privateKey.(crypto.Signer)
-	} else {
-		if err := checkIssuer(parentTemplate, certTemplate, time.Now()); err != nil {
-			return nil, err
-		}
-		// A certificate is only valid while its issuer is, so it must not
-		// claim to outlive it.
-		if certTemplate.NotAfter.After(parentTemplate.NotAfter) {
-			certTemplate.NotAfter = parentTemplate.NotAfter
-		}
-	}
-
-	// The signature algorithm must match the key that signs the certificate,
-	// which is the parent's key unless the certificate is self-signed.
-	certTemplate.SignatureAlgorithm, err = signatureAlgorithm(parentSigner.Public(), args.CodeSigning)
+	issuer, err := args.issuer()
 	if err != nil {
 		return nil, err
 	}
 
-	cert, err := x509.CreateCertificate(rand.Reader, certTemplate, parentTemplate, pubKey, parentSigner)
+	var cert []byte
+	if issuer != nil {
+		cert, err = signCertificate(certTemplate, pubKey, issuer, args.CodeSigning)
+	} else {
+		cert, err = selfSignCertificate(certTemplate, privateKey, args.CodeSigning)
+	}
 	if err != nil {
-		return nil, fmt.Errorf("cannot create X.509 public certificate, %w", err)
+		return nil, err
 	}
 
 	publicCertificatePemBytes := pem.EncodeToMemory(&pem.Block{
