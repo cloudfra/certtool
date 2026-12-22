@@ -77,12 +77,12 @@
 
 ## SSH certificates
 
-These work only with each other, `--validity`, and `--age-identity-file`.
+These work only with each other, `--validity`, `--age-identity-file`, and `--yubikey` with `--yubikey-slot`, `--yubikey-serial`, and `--yubikey-pin`.
 
 | Flag               | Default      | Description                                                                                                                                                                                             |
 | ------------------ | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `--ssh-sign-key`   |              | Sign this OpenSSH public key and write the certificate next to it: `id.pub` gives `id-cert.pub`. Prints the `@cert-authority` or `TrustedUserCAKeys` line. Valid for `--validity`                       |
-| `--ssh-ca-key`     |              | Private key of the SSH CA, in OpenSSH or PEM format. A key encrypted with age needs `--age-identity-file`                                                                                               |
+| `--ssh-ca-key`     |              | Private key of the SSH CA, in OpenSSH or PEM format. A key encrypted with age needs `--age-identity-file`. Use `--yubikey` instead for a CA on a YubiKey                                                |
 | `--ssh-host`       | `false`      | Make a host certificate instead of a user certificate                                                                                                                                                   |
 | `--ssh-principals` |              | Names the certificate is valid for: login names, or host names and IP addresses with `--ssh-host`. Required                                                                                             |
 | `--ssh-key-id`     |              | Name of the certificate in the server's log, such as `alice@laptop`. Required                                                                                                                           |
