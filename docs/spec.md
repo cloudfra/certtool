@@ -339,10 +339,13 @@ A reused certificate must still fit the spec. certtool stops with an error, befo
 - only one of its `.crt` and `.key` files exists, or the key does not match the certificate;
 - its common name or `certificateAuthority` differs from the spec;
 - it is a CA whose name constraints (`permittedDNSDomains`, `permittedIPRanges`, or those inherited from its parent) or `maxPathLen` differ from what the spec gives it now. The default `maxPathLen` counts the CAs below it, so adding or removing a level of CAs changes it;
+- its key is not of the spec's `keyType`, or of the key type of its code signing `target`. An entry that sets neither keeps the key it has;
+- it is a leaf for other `hostnames` or `emailAddresses` than the spec lists. Order, case, ports, and `localhost` and `127.0.0.1` do not matter;
+- it is for another purpose: TLS, email, or code signing;
 - it has expired;
 - it is not signed by its parent in the spec, for example because the parent's files were deleted and the parent was regenerated.
 
-A reused entry's other fields, such as `hostnames` or `validity`, are not compared. To regenerate one certificate, delete its `.crt` and `.key` files, along with those of everything below it. To regenerate everything, pass `--overwrite`. A code signing entry whose `.pfx` is missing gets a new `.pfx` built from its existing key.
+A reused entry's other fields, such as `validity` and `organization`, are not compared. To regenerate one certificate, delete its `.crt` and `.key` files, along with those of everything below it. To regenerate everything, pass `--overwrite`. A code signing entry whose `.pfx` is missing gets a new `.pfx` built from its existing key.
 
 ### Planning for growth
 
