@@ -56,3 +56,18 @@ func TestRunReusedKeyNotPrivate(t *testing.T) {
 		t.Errorf("warnings = %q, want one about app.key", logs)
 	}
 }
+
+func TestRunReusedTokenNotPrivate(t *testing.T) {
+	args := DefaultArgs()
+	args.Scenario, args.Hostnames, args.Token, args.StrictDir = "grpc", "studio.example.com", true, true
+	args.OutputDir = filepath.Join(t.TempDir(), "certs")
+	if err := Run(t.Context(), args); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Join(args.OutputDir, tokenFile), 0o644); err != nil { //nolint:gosec // The test needs a readable token.
+		t.Fatal(err)
+	}
+	if err := Run(t.Context(), args); err == nil || !strings.Contains(err.Error(), "grpc.token can be read by") {
+		t.Errorf("Run() with --strict-dir err = %v, want it to name the token", err)
+	}
+}

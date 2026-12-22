@@ -55,6 +55,7 @@ var scenarioCases = []scenarioCase{
 	newScenarioCase(ScenarioWeb, []string{ScenarioWeb}, []string{"www.example.com", "example.com"}, nil, nil),
 	newScenarioCase(ScenarioLocalDev, []string{ScenarioLocalDev}, []string{"myapp.localhost"}, nil, nil),
 	newScenarioCase(ScenarioMTLS, []string{ScenarioMTLS}, []string{"api.internal.example.com"}, []string{"billing", "orders"}, nil),
+	newScenarioCase(ScenarioGRPC, []string{ScenarioGRPC}, []string{"studio.example.com", "192.168.1.20"}, nil, nil),
 	newScenarioCase(ScenarioMicroservices, []string{ScenarioMicroservices}, []string{"api.platform.svc.cluster.local", "orders.platform.svc.cluster.local", "payments.platform.svc.cluster.local"}, nil, nil),
 	newScenarioCase(ScenarioDatabase, []string{ScenarioDatabase}, []string{"postgres.internal.example.com", "redis.internal.example.com"}, []string{"app"}, nil),
 	newScenarioCase(ScenarioActiveDirectory, []string{ScenarioActiveDirectory}, []string{"dc01.corp.example.com", "dc02.corp.example.com"}, nil, nil),
@@ -73,6 +74,8 @@ var scenarioCases = []scenarioCase{
 	newScenarioCase(ScenarioCodeSign, []string{ScenarioCodeSign}, nil, nil, nil),
 	newScenarioCase(ScenarioProxy, []string{ScenarioProxy}, nil, nil, nil),
 
+	newScenarioCase("grpc-clients", []string{ScenarioGRPC}, []string{"studio.example.com", "192.168.1.20"}, []string{"billing"}, nil),
+	newScenarioCase("grpc-yubikey", []string{ScenarioGRPC}, []string{"studio.example.com"}, nil, func(o *ScenarioOptions) { o.ExternalRoot = true }),
 	newScenarioCase("web-yubikey", []string{ScenarioWeb}, []string{"api.example.com", "10.0.0.12"}, nil, func(o *ScenarioOptions) { o.ExternalRoot = true }),
 	newScenarioCase("database-yubikey", []string{ScenarioDatabase}, []string{"postgres.internal.example.com"}, nil, func(o *ScenarioOptions) { o.ExternalRoot = true }),
 	newScenarioCase("kubernetes-yubikey", []string{ScenarioKubernetes}, []string{"cp1"}, nil, func(o *ScenarioOptions) { o.ExternalRoot = true }),
@@ -454,7 +457,7 @@ func scenarioDocs() ([]byte, error) {
 	for _, info := range infos {
 		writeRow([2]string{link(info), info.Summary})
 	}
-	b.WriteString("\nOther systems fit one of these: `web` for OpenLDAP, mail servers, and Elasticsearch over HTTPS; `git` for Subversion and Mercurial over HTTPS; `ssh` for SFTP-only accounts and rsync backups; `mtls` for gRPC; `microservices` for a service mesh without its own CA.\n")
+	b.WriteString("\nOther systems fit one of these: `web` for OpenLDAP, mail servers, and Elasticsearch over HTTPS; `git` for Subversion and Mercurial over HTTPS; `ssh` for SFTP-only accounts and rsync backups; `microservices` for a service mesh without its own CA.\n")
 
 	for _, info := range ScenarioInfos() {
 		i := slices.IndexFunc(scenarioCases, func(c scenarioCase) bool { return c.name == info.Name })

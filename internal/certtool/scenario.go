@@ -126,6 +126,7 @@ func validateScenario(args Args, scenarios []string) error {
 		{"--name-prefix", args.NamePrefix != "", false},
 		{"--output-dir", args.OutputDir != defaults.OutputDir, true},
 		{"--overwrite", args.Overwrite, true},
+		{"--token", args.Token, true},
 		{"--strict-dir", args.StrictDir, true},
 		{"--yubikey-generate-root", args.YubiKeyGenerateRoot, false},
 		{"--yubikey-serial", args.YubiKeySerial != "", true},
@@ -163,6 +164,8 @@ func validateScenario(args Args, scenarios []string) error {
 		}
 	}
 	switch {
+	case args.Token && !slices.Contains(scenarios, certlib.ScenarioGRPC):
+		return fmt.Errorf("--token does not apply to --scenario %s, only to grpc", args.Scenario)
 	case args.Target != "" && !usesTarget:
 		return fmt.Errorf("--target does not apply to --scenario %s; it sets the code-sign target", args.Scenario)
 	case args.Clients != "" && !usesClients:

@@ -22,6 +22,7 @@ package certtool
 import (
 	"context"
 	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"os"
@@ -122,6 +123,8 @@ type Args struct {
 	Scenario string
 	// Clients is --clients, comma separated.
 	Clients string
+	// Token is --token.
+	Token bool
 
 	// YubiKey is --yubikey.
 	YubiKey bool
@@ -213,6 +216,9 @@ func Run(ctx context.Context, args Args) error {
 		return runSSHSign(ctx, args)
 	}
 
+	if args.Token && args.Scenario == "" {
+		return errors.New("--token only applies to --scenario grpc")
+	}
 	if args.Scenario != "" {
 		next, err := runScenario(ctx, args)
 		if err != nil || next == nil {
@@ -575,11 +581,7 @@ func generateAndLogResults(ctx context.Context, specs []certlib.CertificateSpec,
 		Overwrite:  args.Overwrite,
 		Encryption: enc,
 		OnNotPrivate: func(err error) error {
-			if args.StrictDir {
-				return fmt.Errorf("%w (--strict-dir)", err)
-			}
-			logging.FromContext(ctx).Warn("another user may have read or replaced a private key; --strict-dir makes this an error", "problem", err)
-			return nil
+			return reportNotPrivate(ctx, args, err)
 		},
 	})
 	if errors.Is(err, certlib.ErrNoAgeIdentity) {
@@ -598,6 +600,9 @@ func generateAndLogResults(ctx context.Context, specs []certlib.CertificateSpec,
 			msg = "reused existing certificate"
 		}
 		attrs := []any{"cn", r.CommonName, "cert", r.CertPath, "key", r.KeyPath}
+		if block, _ := pem.Decode(r.KeyPair.PublicCertificate); block != nil {
+			attrs = append(attrs, "sha256", certlib.Fingerprint(block.Bytes))
+		}
 		if r.PFXPath != "" {
 			attrs = append(attrs, "pfx", r.PFXPath)
 		}
@@ -606,6 +611,16 @@ func generateAndLogResults(ctx context.Context, specs []certlib.CertificateSpec,
 		}
 		logging.FromContext(ctx).Info(msg, attrs...)
 	}
+	return nil
+}
+
+// reportNotPrivate logs that another user can reach a private file, or returns
+// it as an error with --strict-dir.
+func reportNotPrivate(ctx context.Context, args Args, err error) error {
+	if args.StrictDir {
+		return fmt.Errorf("%w (--strict-dir)", err)
+	}
+	logging.FromContext(ctx).Warn("another user may have read or replaced a private key; --strict-dir makes this an error", "problem", err)
 	return nil
 }
 
@@ -634,7 +649,13 @@ func runSpec(ctx context.Context, args Args, issuer *certlib.Issuer, enc *certli
 		}
 		return writeSpecFile(ctx, specs, args.ExportSpec)
 	}
-	return generateAndLogResults(ctx, specs, args, issuer, enc)
+	if err := generateAndLogResults(ctx, specs, args, issuer, enc); err != nil {
+		return err
+	}
+	if args.Token {
+		return writeToken(ctx, args)
+	}
+	return nil
 }
 
 // legacyPFXWarning explains the cost of the Windows 7 .pfx format.

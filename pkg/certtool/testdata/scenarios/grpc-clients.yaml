@@ -1,0 +1,45 @@
+# certtool spec for --scenario grpc, written by:
+#   certtool --scenario grpc --organization Acme --hostnames studio.example.com,192.168.1.20 --clients billing --export-spec certs.yaml
+# Review it, then generate the certificates with:
+#   certtool --spec certs.yaml --output-dir certs
+# Running it again reuses the certificates already in the output directory,
+# so you can add entries later. Format: https://github.com/cloudfra/certtool/blob/main/docs/spec.md
+
+# Scenario grpc: A gRPC server that clients authenticate by pinning its certificate, or with --clients, a CA and client certificates for mutual TLS.
+
+# CA. The server and every client trust grpc-ca.crt.
+# Its key signs every certificate below it: keep grpc-ca.key off the servers, and use it only to issue certificates.
+- commonName: Acme gRPC CA
+  certificateAuthority: true
+  keyType: ECDSA-384
+  # 10 years.
+  validity: 87600h
+  organization: Acme
+  filename: grpc-ca
+  # Name constraints: certificates below this CA may only use these names and their subdomains.
+  # Add a domain before you issue a certificate for it; changing them later means regenerating the CA and everything below it.
+  permittedDNSDomains:
+    - studio.example.com
+  # The IP addresses certificates below this CA may use.
+  permittedIPRanges:
+    - 192.168.1.20/32
+  children:
+    # Server certificate. The server keeps grpc-server.crt, grpc-server.key, and grpc-ca.crt.
+    # In Go, github.com/cloudfra/certtool/pkg/certtool makes the TLS configuration for credentials.NewTLS:
+    # MutualServerTLS for the server and MutualClientTLS for the clients.
+    - commonName: studio.example.com
+      keyType: ECDSA-256
+      # To renew, delete grpc-server.crt and grpc-server.key, then run the spec again.
+      validity: 2160h
+      organization: Acme
+      hostnames:
+        - studio.example.com
+        - 192.168.1.20
+      filename: grpc-server
+    # Client certificate for billing, which keeps grpc-client-billing.crt, grpc-client-billing.key, and grpc-ca.crt.
+    # The server sees billing as the subject common name: authorize on it, not just on the CA.
+    - commonName: billing
+      keyType: ECDSA-256
+      validity: 2160h
+      organization: Acme
+      filename: grpc-client-billing
