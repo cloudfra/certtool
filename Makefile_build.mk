@@ -180,9 +180,10 @@ build/bin/%: $(ASSETS)
 	GOOS=$(word 3, $(subst /, ,$(dir $@))) GOARCH=$(word 4, $(subst /, ,$(dir $@))) GOARM=$(subst v,,$(word 5, $(subst /, ,$(dir $@)))) $(GO_BUILD_ENV) $(GO) build $(GO_BUILD_FLAGS) -ldflags="-X '$(GO_PACKAGE)/internal.version=$(VERSION)' -X '$(GO_PACKAGE)/internal.buildstamp=$(BUILD_DATE)'" -o "$(REPOSITORY_ROOT)/$@" cmd/$(basename $(notdir $@))/$(basename $(notdir $@)).go
 	touch "$(REPOSITORY_ROOT)/$@"
 
+# Go's downloadable toolchains omit misc/wasm/wasm_exec.html, so the template ships it.
 build/bin/js/wasm/%.html: build/bin/js/wasm/% build/bin/js/wasm/wasm_exec.js
 	mkdir -p "$(dir $@)"
-	cp -f "$(shell go env GOROOT)/misc/wasm/wasm_exec.html" "$(REPOSITORY_ROOT)/$@"
+	cp -f "$(REPOSITORY_ROOT)/scripts/template-go/wasm_exec.html" "$(REPOSITORY_ROOT)/$@"
 	sed -i 's/..\/..\/lib\/wasm\///g' "$(REPOSITORY_ROOT)/$@"
 	sed -i 's/test\.wasm/$*/g' "$(REPOSITORY_ROOT)/$@"
 
@@ -300,7 +301,7 @@ deps:
 # Moves every module to its newest release. Separate from deps because an
 # upgrade is a deliberate act of its own, not something a build should do on
 # the side.
-upgrade-deps:
+upgrade-deps: $(ASSETS)
 	$(GO_WITH_PROXY) get -u ./...
 	$(GO_WITH_PROXY) mod tidy
 	$(GO_WITH_PROXY) mod download
